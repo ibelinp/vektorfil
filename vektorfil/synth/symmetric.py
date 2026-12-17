@@ -32,6 +32,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from PySide6.QtCore import QCoreApplication
 from scipy.optimize import least_squares
 
 from .bandxform import transform
@@ -92,7 +93,8 @@ def initial(res: LadderResult, r0, f0, bw):
                  if 0 <= j < len(items) and items[j]["t"] == "K")
         d = w0 * it["L"] - xr
         if d <= 0:
-            raise ValueError("bandwidth too wide for the symmetric topology")
+            raise ValueError(QCoreApplication.translate(
+                "Symmetric", "bandwidth too wide for the symmetric topology"))
         it["C"] = 1 / (w0 * d)
     out = []
     for it in items:
@@ -140,7 +142,8 @@ def design_symmetric(res: LadderResult, target_db, r0, f0, bw, title=""):
     lad = initial(res, r0, f0, bw)
     refine(lad, target_db, f0, bw)
     if any((b.C is not None and b.C <= 0) or (b.L is not None and b.L <= 0) for b in lad.branches):
-        raise ValueError("the symmetric refinement produced a negative element")
+        raise ValueError(QCoreApplication.translate(
+            "Symmetric", "the symmetric refinement produced a negative element"))
     lad.title = title
     lad.notes.update(f0=f0, bw=bw, band="bp", topology=topology(len(res.branches)))
     return lad

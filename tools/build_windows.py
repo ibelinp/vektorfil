@@ -74,9 +74,10 @@ def pyinstaller():
     vfile = work / "version_info.txt"
     _version_file(vfile)
     sep = os.pathsep            # ';' on Windows
-    data = [(ROOT / "docs" / "index.html", "docs"), (ROOT / "docs" / "img", "docs/img"),
-            (ROOT / "assets", "assets"), (ROOT / "LICENSE", "."),
-            (ROOT / "THIRD_PARTY_LICENSES.txt", ".")]
+    data = [(ROOT / "docs" / "index.html", "docs"), (ROOT / "docs" / "index.zh-CN.html", "docs"),
+            (ROOT / "docs" / "img", "docs/img"), (ROOT / "assets", "assets"),
+            (ROOT / "vektorfil" / "translations", "vektorfil/translations"),
+            (ROOT / "LICENSE", "."), (ROOT / "THIRD_PARTY_LICENSES.txt", ".")]
     cmd = [PY, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
            "--name", "VektorFIL", "--icon", ROOT / "assets" / "vektorfil.ico",
            "--version-file", vfile,
@@ -105,6 +106,8 @@ def nuitka():
          "--copyright=Copyright (C) 2026 Pieter Ibelings - GNU GPL v3",
          f"--include-data-dir={ROOT / 'docs' / 'img'}=docs/img",
          f"--include-data-files={ROOT / 'docs' / 'index.html'}=docs/index.html",
+         f"--include-data-files={ROOT / 'docs' / 'index.zh-CN.html'}=docs/index.zh-CN.html",
+         f"--include-data-dir={ROOT / 'vektorfil' / 'translations'}=vektorfil/translations",
          f"--include-data-dir={ROOT / 'assets'}=assets",
          f"--include-data-files={ROOT / 'LICENSE'}=LICENSE",
          f"--include-data-files={ROOT / 'THIRD_PARTY_LICENSES.txt'}=THIRD_PARTY_LICENSES.txt",

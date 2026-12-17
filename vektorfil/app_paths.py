@@ -55,3 +55,8 @@ def data_dir() -> Path:
 def log_file() -> Path:
     """The error log written by the crash guard."""
     return data_dir() / "vektorfil.log"
+
+
+def settings_file() -> Path:
+    """Per-user settings (currently the interface language), as JSON."""
+    return data_dir() / "settings.json"

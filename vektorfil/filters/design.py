@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 
 import mpmath as mp
 import numpy as np
+from PySide6.QtCore import QCoreApplication
 from scipy.optimize import brentq
 
 from vektorfil.synth import approx
@@ -73,9 +74,82 @@ def subtypes(ftype: str, shape: str):
     return base
 
 
+def approximation_label(name: str) -> str:
+    """Translated name of an approximation ('Butterworth', 'Chebyshev', ...)."""
+    return {
+        "Butterworth": QCoreApplication.translate("FilterTerms", "Butterworth"),
+        "Chebyshev": QCoreApplication.translate("FilterTerms", "Chebyshev"),
+        "Bessel": QCoreApplication.translate("FilterTerms", "Bessel"),
+        "Elliptic": QCoreApplication.translate("FilterTerms", "Elliptic"),
+    }.get(name, name)
+
+
+def response_label(ftype: str) -> str:
+    """Translated response type ('Lowpass', 'Highpass', ...), as shown on the buttons."""
+    return {
+        "Lowpass": QCoreApplication.translate("FilterTerms", "Lowpass"),
+        "Highpass": QCoreApplication.translate("FilterTerms", "Highpass"),
+        "Bandpass": QCoreApplication.translate("FilterTerms", "Bandpass"),
+        "Bandstop": QCoreApplication.translate("FilterTerms", "Bandstop"),
+    }.get(ftype, ftype)
+
+
+def shape_label(shape: str) -> str:
+    """Translated presentation name of a shape ('Chebyshev, singly terminated')."""
+    single = shape.endswith(SINGLE)
+    base = shape[:-len(SINGLE)] if single else shape
+    text = approximation_label(base)
+    if single:
+        return QCoreApplication.translate("FilterTerms", "{shape}, singly terminated").format(shape=text)
+    return text
+
+
+def subtype_label(subtype: str) -> str:
+    """Translated name of a circuit, for the GUI and the result title."""
+    return {
+        "Shunt element first": QCoreApplication.translate("FilterTerms", "Shunt element first"),
+        "Series element first": QCoreApplication.translate("FilterTerms", "Series element first"),
+        "Shunt resonators, capacitive coupling":
+            QCoreApplication.translate("FilterTerms", "Shunt resonators, capacitive coupling"),
+        "Shunt resonators, inductive coupling":
+            QCoreApplication.translate("FilterTerms", "Shunt resonators, inductive coupling"),
+        "Series resonators, shunt-C coupling":
+            QCoreApplication.translate("FilterTerms", "Series resonators, shunt-C coupling"),
+        "Tubular": QCoreApplication.translate("FilterTerms", "Tubular"),
+        "Tumbular": QCoreApplication.translate("FilterTerms", "Tumbular"),
+        "Coaxial resonators, capacitive coupling":
+            QCoreApplication.translate("FilterTerms", "Coaxial resonators, capacitive coupling"),
+        "Zig-zag, fewest inductors (Saal–Ulbrich)":
+            QCoreApplication.translate("FilterTerms", "Zig-zag, fewest inductors (Saal–Ulbrich)"),
+        "Quasi-symmetric (Carassa)":
+            QCoreApplication.translate("FilterTerms", "Quasi-symmetric (Carassa)"),
+    }.get(subtype, QCoreApplication.translate("FilterTerms", subtype))
+
+
 def _sub_title(subtype: str) -> str:
-    """Topology name as used inside a title: 'top C coupled', 'tumbular'."""
-    return subtype[0].lower() + subtype[1:]
+    """Topology name as used inside a title: 'shunt resonators, ...'."""
+    text = subtype_label(subtype)
+    return text[:1].lower() + text[1:] if text else text
+
+
+def _type_label(ftype: str) -> str:
+    """Lower-case response name for use inside sentences and titles."""
+    return {
+        "Lowpass": QCoreApplication.translate("FilterTerms", "lowpass"),
+        "Highpass": QCoreApplication.translate("FilterTerms", "highpass"),
+        "Bandpass": QCoreApplication.translate("FilterTerms", "bandpass"),
+        "Bandstop": QCoreApplication.translate("FilterTerms", "bandstop"),
+    }.get(ftype, ftype.lower())
+
+
+def series_label(series: str) -> str:
+    """Translated display name of a standard-value series."""
+    return {
+        "Ideal": QCoreApplication.translate("FilterTerms", "Ideal"),
+        "5% (E24)": QCoreApplication.translate("FilterTerms", "5% (E24)"),
+        "2% (E48)": QCoreApplication.translate("FilterTerms", "2% (E48)"),
+        "1% (E96)": QCoreApplication.translate("FilterTerms", "1% (E96)"),
+    }.get(series, series)
 
 
 def resonator_unit(subtype: str):
@@ -180,12 +254,14 @@ def parse_mask(text: str, unit: float = 1e6) -> tuple:
             continue
         m = re.fullmatch(r"([\d.eE+]+)\s*-\s*([\d.eE+]*)\s*:\s*([\d.eE+]+)\s*(?:dB)?", part)
         if not m:
-            raise ValueError(f"cannot read mask segment '{part}' (use start-stop:dB)")
+            raise ValueError(QCoreApplication.translate(
+                "Design", "cannot read mask segment '{part}' (use start-stop:dB)").format(part=part))
         f1 = float(m.group(1)) * unit
         f2 = float(m.group(2)) * unit if m.group(2) else math.inf
         segs.append((f1, f2, float(m.group(3))))
     if not segs:
-        raise ValueError("enter at least one mask segment, e.g. 125-200:40")
+        raise ValueError(QCoreApplication.translate(
+            "Design", "enter at least one mask segment, e.g. 125-200:40"))
     return tuple(segs)
 
 
@@ -199,7 +275,8 @@ def _mask_prototype(spec: FilterSpec):
     (PLACER): the order is the user's, the zeros give every mask step the same margin."""
     from vektorfil.synth.placer import Mask, place
     if not spec.mask:
-        raise ValueError("enter a stopband mask, e.g. 125-200:40, 200-:70")
+        raise ValueError(QCoreApplication.translate(
+            "Design", "enter a stopband mask, e.g. 125-200:40, 200-:70"))
 
     def w_of(f):
         if f == 0:
@@ -211,10 +288,10 @@ def _mask_prototype(spec: FilterSpec):
     segs = []
     for f1, f2, a in spec.mask:
         if spec.ftype == "Bandpass" and min(f1, f2) < spec.fc < max(f1, f2):
-            raise ValueError("a mask segment may not span the passband")
+            raise ValueError(QCoreApplication.translate("Design", "a mask segment may not span the passband"))
         w1, w2 = sorted((w_of(f1), w_of(f2)))
         if w1 <= 1.0:
-            raise ValueError("the mask reaches into the passband")
+            raise ValueError(QCoreApplication.translate("Design", "the mask reaches into the passband"))
         segs.append((w1, w2, a))
     n = int(spec.order)
     odd = n % 2 == 1
@@ -237,16 +314,16 @@ def _prototype(spec: FilterSpec):
         return approx.bessel(n)
     if spec.shape == "Elliptic":
         if n < 3:
-            raise ValueError("Elliptic filters need order 3 or more")
+            raise ValueError(QCoreApplication.translate("Design", "Elliptic filters need order 3 or more"))
         if spec.elliptic_spec == "Mask":
             return _mask_prototype(spec)
         if spec.elliptic_spec == "Fs":
             ws = to_proto(spec, spec.fs)
             if ws <= 1:
-                raise ValueError("The stopband frequency must lie in the stopband")
+                raise ValueError(QCoreApplication.translate("Design", "The stopband frequency must lie in the stopband"))
             return approx.elliptic(n, spec.ripple_db, ws=ws, zs=spec.even_type)
         return approx.elliptic(n, spec.ripple_db, amin_db=spec.amin_db, zs=spec.even_type)
-    raise ValueError(f"unknown shape {spec.shape}")
+    raise ValueError(QCoreApplication.translate("Design", "unknown shape {shape}").format(shape=shape_label(spec.shape)))
 
 
 def _w_at_atten(proto, target_db):
@@ -255,7 +332,7 @@ def _w_at_atten(proto, target_db):
     while proto.atten_db(hi) < target_db:
         hi *= 2
         if hi > 1e6:
-            raise ValueError("attenuation at cutoff is never reached")
+            raise ValueError(QCoreApplication.translate("Design", "attenuation at cutoff is never reached"))
     for _ in range(100):
         mid = mp.sqrt(lo * hi)
         if proto.atten_db(mid) < target_db:
@@ -289,7 +366,7 @@ def _edges(lad, f_lo_guess, f_hi_guess, level_db):
         v = h(grid)
         inside = np.nonzero(v >= 0)[0]
         if len(inside) == 0 or inside[0] == 0:
-            raise ValueError("band edge not found")
+            raise ValueError(QCoreApplication.translate("Design", "band edge not found"))
         i = inside[0]
         a, b = grid[i - 1], grid[i]
         out.append(brentq(lambda f: float(h(f)[0]), min(a, b), max(a, b), xtol=1e-7 * centre))
@@ -321,16 +398,19 @@ def design(spec: FilterSpec) -> DesignResult:
     """
     spec = replace(spec, subtype=canonical_subtype(spec.ftype, spec.subtype))
     if spec.order > MAX_ORDER.get(spec.shape, 25):
-        raise ValueError(f"{spec.shape} filters are limited to order {MAX_ORDER[spec.shape]}")
+        raise ValueError(QCoreApplication.translate(
+            "Design", "{shape} filters are limited to order {order}").format(
+                shape=shape_label(spec.shape), order=MAX_ORDER[spec.shape]))
     from vektorfil.synth.ladder import SynthesisError
     with _MP_LOCK, mp.workdps(max(50, 60 + 3 * int(spec.order))):
         try:
             return _design(spec)
         except (SynthesisError, ArithmeticError, ZeroDivisionError) as e:
-            raise ValueError(
-                f"Not realizable at order {spec.order}: element values would turn negative "
-                f"or the numbers break down ({str(e)[:60]}). Lower the order, or relax the "
-                f"specification (e.g. a lower Amin).") from e
+            raise ValueError(QCoreApplication.translate(
+                "Design",
+                "Not realizable at order {order}: element values would turn negative "
+                "or the numbers break down ({detail}). Lower the order, or relax the "
+                "specification (e.g. a lower Amin).").format(order=spec.order, detail=str(e)[:60])) from e
 
 
 def _design(spec: FilterSpec) -> DesignResult:
@@ -342,15 +422,16 @@ def _design(spec: FilterSpec) -> DesignResult:
     single = spec.shape.endswith(SINGLE)
     if single:
         if spec.subtype not in (SHUNT_FIRST, SERIES_FIRST):
-            raise ValueError("Singly terminated filters are plain ladders: shunt or series element first")
+            raise ValueError(QCoreApplication.translate(
+                "Design", "Singly terminated filters are plain ladders: shunt or series element first"))
         spec = dataclasses.replace(spec, shape=spec.shape[:-len(SINGLE)])
     if spec.order < 1:
-        raise ValueError("order must be at least 1")
+        raise ValueError(QCoreApplication.translate("Design", "order must be at least 1"))
     if spec.fc <= 0 or spec.r_source <= 0:
-        raise ValueError("frequency and impedance must be positive")
+        raise ValueError(QCoreApplication.translate("Design", "frequency and impedance must be positive"))
     band = spec.ftype in ("Bandpass", "Bandstop")
     if band and not (0 < spec.bw):
-        raise ValueError("bandwidth must be positive")
+        raise ValueError(QCoreApplication.translate("Design", "bandwidth must be positive"))
     proto = _prototype(spec)
     warnings = []
 
@@ -359,7 +440,8 @@ def _design(spec: FilterSpec) -> DesignResult:
     w_scale = 1.0
     if spec.shape in ("Butterworth", "Chebyshev", "Bessel"):
         if spec.shape == "Chebyshev" and aa < spec.ripple_db - 1e-12:
-            warnings.append("Attenuation at cutoff below the ripple; using the ripple value")
+            warnings.append(QCoreApplication.translate(
+                "Design", "Attenuation at cutoff below the ripple; using the ripple value"))
             aa = spec.ripple_db
         native = BUTTER_3DB if spec.shape in ("Butterworth", "Bessel") else spec.ripple_db
         if abs(aa - native) > 1e-12:
@@ -374,7 +456,8 @@ def _design(spec: FilterSpec) -> DesignResult:
 
     coupled = COUPLED.get(spec.subtype) if spec.ftype == "Bandpass" else None
     if coupled and spec.shape == "Elliptic":
-        raise ValueError("Coupled-resonator types are all-pole: choose another shape")
+        raise ValueError(QCoreApplication.translate(
+            "Design", "Coupled-resonator types are all-pole: choose another shape"))
 
     # shunt or series element first: every transform keeps the position of the first
     # element.  In prototype terms shunt-first ladders save inductors (the prototype's
@@ -393,8 +476,10 @@ def _design(spec: FilterSpec) -> DesignResult:
     else:
         res = synthesize(proto, first=first, minimize=scarce)
 
-    title = f"{user_spec.shape} {spec.ftype.lower()}, order {spec.order}" + \
-            (f", {_sub_title(spec.subtype)}" if spec.subtype not in (SHUNT_FIRST, SERIES_FIRST) else "")
+    title = QCoreApplication.translate("Design", "{shape} {ftype}, order {order}").format(
+        shape=shape_label(user_spec.shape), ftype=_type_label(spec.ftype), order=spec.order)
+    if spec.subtype not in (SHUNT_FIRST, SERIES_FIRST):
+        title += QCoreApplication.translate("Design", ", {topology}").format(topology=_sub_title(spec.subtype))
     info = {}
     if spec.ftype in ("Lowpass", "Highpass"):
         fc_proto = spec.fc / w_scale if spec.ftype == "Lowpass" else spec.fc * w_scale
@@ -426,16 +511,18 @@ def _design(spec: FilterSpec) -> DesignResult:
         lo_r, hi_r = lo_r * 1.02, hi_r / 1.02
         info["resonator_range"] = (lo_r, hi_r)
         if not lo_r < hi_r:
-            raise ValueError("No usable resonator value for this specification "
-                             "(try a narrower bandwidth or another topology)")
+            raise ValueError(QCoreApplication.translate(
+                "Design", "No usable resonator value for this specification "
+                          "(try a narrower bandwidth or another topology)"))
         if res_val is None:
             # automatic: the textbook default, but never outside the usable range
             d = default_resonator(coupled, g, spec.fc, bw_p, spec.r_source, r_l, spec.tem_theta_deg)
             res_val = d if lo_r <= d <= hi_r else math.sqrt(lo_r * hi_r)
         elif not (lo_r <= res_val <= hi_r):
             clamped = min(max(res_val, lo_r), hi_r)
-            warnings.append(f"Resonator value limited to the usable range "
-                            f"({flip(res_val):.4g} -> {flip(clamped):.4g})")
+            warnings.append(QCoreApplication.translate(
+                "Design", "Resonator value limited to the usable range "
+                          "({old:.4g} -> {new:.4g})").format(old=flip(res_val), new=flip(clamped)))
             res_val = clamped
         # narrow-band formulas are approximate: re-tune centre and bandwidth from the
         # simulated band edges so the Aa points land exactly on the specification
@@ -456,7 +543,8 @@ def _design(spec: FilterSpec) -> DesignResult:
             try:
                 lo, hi = _edges(lad, target[0], target[1], aa)
             except Exception:
-                warnings.append("Band edges not found for re-tuning; narrow-band approximation used")
+                warnings.append(QCoreApplication.translate(
+                    "Design", "Band edges not found for re-tuning; narrow-band approximation used"))
                 break
             err_c = math.sqrt(target[0] * target[1]) / math.sqrt(lo * hi)
             err_b = (target[1] - target[0]) / (hi - lo)
@@ -487,14 +575,18 @@ def _design(spec: FilterSpec) -> DesignResult:
             worst = -float(np.min(20 * np.log10(np.abs(lad.sparams(fp)[1]) + 1e-300)))
             info["passband_loss_db"] = worst
             if worst > aa + max(0.1, 0.5 * aa):
-                warnings.append(f"Passband loss reaches {worst:.2f} dB (specified {aa:.2f} dB): "
-                                "the coupled-resonator formulas are stretched here; try a "
-                                "resonator value closer to the default or a narrower bandwidth")
+                warnings.append(QCoreApplication.translate(
+                    "Design", "Passband loss reaches {worst:.2f} dB (specified {aa:.2f} dB): "
+                              "the coupled-resonator formulas are stretched here; try a "
+                              "resonator value closer to the default or a narrower bandwidth").format(
+                                  worst=worst, aa=aa))
         if spec.bw / spec.fc > 0.3:
-            warnings.append("Coupled types are accurate below about 30 % bandwidth")
+            warnings.append(QCoreApplication.translate(
+                "Design", "Coupled types are accurate below about 30 % bandwidth"))
     elif spec.subtype == SYMMETRIC:
         if spec.shape == "Elliptic":
-            raise ValueError("Symmetry preserving is an all-pole type: choose another shape")
+            raise ValueError(QCoreApplication.translate(
+                "Design", "Symmetry preserving is an all-pole type: choose another shape"))
         # arithmetic band: edges at fc -+ bw/2 at the Aa level; the prototype's Aa point
         # (w_scale) maps to the band edges
         def target_db(om, proto=proto, k=w_scale):
@@ -502,21 +594,27 @@ def _design(spec: FilterSpec) -> DesignResult:
         lad = design_symmetric(res, target_db, spec.r_source, spec.fc, spec.bw, title=title)
         frac = spec.bw / spec.fc
         if not 0.1 <= frac <= 0.5:
-            warnings.append(f"Bandwidth of {frac:.0%}: the symmetric transform is meant for 10 % to 50 %")
+            warnings.append(QCoreApplication.translate(
+                "Design", "Bandwidth of {fraction:.0%}: the symmetric transform is meant for 10 % to 50 %").format(
+                    fraction=frac))
         info["arithmetic"] = True
     elif spec.subtype == ZIGZAG:
         # direct bandpass synthesis, minimum-inductor (Saal & Ulbrich) realization
         if spec.order % 2:
-            raise ValueError("The zig-zag elliptic bandpass needs an even order")
+            raise ValueError(QCoreApplication.translate(
+                "Design", "The zig-zag elliptic bandpass needs an even order"))
         bp = bpsyn.from_lowpass(proto, spec.bw / spec.fc)
         found = bpsyn.enumerate_ladders(bp, policy="min_L", max_results=40, time_limit=8.0)
         if not found:
-            raise ValueError("No zig-zag realization found for this specification")
+            raise ValueError(QCoreApplication.translate(
+                "Design", "No zig-zag realization found for this specification"))
         best = min(found, key=lambda r: (bpsyn.count_inductors(r), abs(math.log(float(r.r_load))),
                                          len(r.branches)))
         lad = bpsyn.to_ladder(best, spec.r_source, spec.fc, title=title)
         if abs(lad.r_load / spec.r_source - 1) > 1e-6:
-            warnings.append(f"Zig-zag output resistance is {lad.r_load:.4g} Ω (impedance-transforming topology)")
+            warnings.append(QCoreApplication.translate(
+                "Design", "Zig-zag output resistance is {resistance:.4g} Ω (impedance-transforming topology)").format(
+                    resistance=lad.r_load))
     else:
         bw_p = spec.bw / w_scale if spec.ftype == "Bandpass" else spec.bw * w_scale
         lad = transform(res, spec.r_source, spec.fc, bw_p, "bp" if spec.ftype == "Bandpass" else "bs",
@@ -568,8 +666,9 @@ def _design(spec: FilterSpec) -> DesignResult:
         if "mask_margin" in proto.meta:
             info["mask_margin_db"] = float(proto.meta["mask_margin"])
             if info["mask_margin_db"] < -0.01:
-                warnings.append(f"The mask is missed by {-info['mask_margin_db']:.2f} dB: raise the order "
-                                "or relax the mask")
+                warnings.append(QCoreApplication.translate(
+                    "Design", "The mask is missed by {amount:.2f} dB: raise the order "
+                              "or relax the mask").format(amount=-info["mask_margin_db"]))
     info["sum_g"] = sum(g_vals[1:-1])
     # realism check: element reactance far from the impedance level
     f_ref = spec.fc
@@ -581,14 +680,16 @@ def _design(spec: FilterSpec) -> DesignResult:
             if x is not None and not (1e-4 <= x / spec.r_source <= 1e4):
                 odd.append(name)
     if odd:
-        warnings.append("Unrealistic element values (" + ", ".join(odd[:6]) +
-                        (", ..." if len(odd) > 6 else "") + "): reactance far from the impedance level")
+        warnings.append(QCoreApplication.translate(
+            "Design", "Unrealistic element values ({names}{more}): reactance far from the impedance level").format(
+                names=", ".join(odd[:6]), more=", ..." if len(odd) > 6 else ""))
     result = DesignResult(spec, lad, g_vals, g_labels, info, warnings, 0.0)
     if spec.std_series and spec.std_series != "Ideal":
         from vektorfil.filters.stdvalues import snap
         rep = snap(lad, spec.std_series, auto_freqs(result, 600), aa_db=aa,
                    retune=spec.std_retune, stop_db=info.get("amin_db", 80.0))
-        rep.ladder.title = lad.title + f" — {spec.std_series} values"
+        rep.ladder.title = QCoreApplication.translate(
+            "Design", "{title} — {series} values").format(title=lad.title, series=series_label(spec.std_series))
         result.ideal_ladder, result.ladder = lad, rep.ladder
         info["std"] = {"series": spec.std_series, "method": rep.method,
                        "pass_dev_db": rep.max_pass_dev_db, "stop_short_db": rep.worst_stop_loss_db}

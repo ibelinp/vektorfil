@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
+from PySide6.QtCore import QCoreApplication
 
 from .ladder import Branch, LadderResult
 
@@ -194,24 +195,46 @@ class Ladder:
     def table(self):
         """Plain-text element list, one line per component, e.g.
         'L2       26.95 nH   series  (series resonator L2+C3, f0 = 100 MHz)'."""
-        kind_txt = {"LC_par": "parallel resonator", "LC_ser": "series resonator"}
-        rows = [f"Source  {self.r_source:.6g} ohm"]
+        kind_txt = {
+            "LC_par": QCoreApplication.translate("Network", "parallel resonator"),
+            "LC_ser": QCoreApplication.translate("Network", "series resonator"),
+        }
+        shunt_txt = QCoreApplication.translate("Network", "shunt")
+        ohm = QCoreApplication.translate("Network", "ohm")
+        rows = [QCoreApplication.translate("Network", "Source") + f"  {self.r_source:.6g} {ohm}"]
         for b, (ln, cn) in zip(self.branches, self.designators()):
             note = ""
             if b.kind == "TEM":
-                rows.append(f"{ln:<6s}  Z0={b.z0:.5g} ohm, {b.theta:.4g} deg at {_eng(b.f_ref, 'Hz')}"
-                            f"   shunt   (shorted line, loaded by {cn})")
-                rows.append(f"{cn:<6s}  {_eng(b.C, 'F'):>12s}   shunt   (loading capacitor of {ln})")
+                rows.append(QCoreApplication.translate(
+                    "Network", "{name:<6s}  Z0={z0:.5g} ohm, {theta:.4g} deg at {frequency}   {position}   "
+                               "(shorted line, loaded by {load})").format(
+                    name=ln, z0=b.z0, theta=b.theta, frequency=_eng(b.f_ref, "Hz"), position=shunt_txt, load=cn))
+                rows.append(QCoreApplication.translate(
+                    "Network", "{name:<6s}  {value:>12s}   {position}   (loading capacitor of {line})").format(
+                    name=cn, value=_eng(b.C, "F"), position=shunt_txt, line=ln))
                 continue
             if b.L is not None and b.C is not None:
                 f0 = 1 / (2 * math.pi * math.sqrt(b.L * b.C))
-                note = f"  ({kind_txt[b.kind]} {ln}+{cn}, f0 = {_eng(f0, 'Hz')})"
+                note = "  (" + QCoreApplication.translate(
+                    "Network", "{kind} {inductor}+{capacitor}, f0 = {frequency}").format(
+                    kind=kind_txt[b.kind], inductor=ln, capacitor=cn, frequency=_eng(f0, "Hz")) + ")"
+            position = (QCoreApplication.translate("Network", "series") if b.pos == "series"
+                        else QCoreApplication.translate("Network", "shunt"))
             if b.L is not None:
-                rows.append(f"{ln:<6s}  {_eng(b.L, 'H'):>12s}   {b.pos:<6s}{note}")
+                rows.append(f"{ln:<6s}  {_eng(b.L, 'H'):>12s}   {position:<6s}{note}")
             if b.C is not None:
-                rows.append(f"{cn:<6s}  {_eng(b.C, 'F'):>12s}   {b.pos:<6s}{note}")
+                rows.append(f"{cn:<6s}  {_eng(b.C, 'F'):>12s}   {position:<6s}{note}")
         st = self.single_terminated
-        rows.append(f"Load    {st} (singly terminated)" if st else f"Load    {self.r_load:.6g} ohm")
+        if st:
+            if st == "open":
+                state = QCoreApplication.translate("Network", "open")
+            else:
+                state = QCoreApplication.translate("Network", "short")
+            rows.append(QCoreApplication.translate("Network", "Load    {state} (singly terminated)").format(
+                state=state))
+        else:
+            rows.append(QCoreApplication.translate("Network", "Load    {resistance:.6g} ohm").format(
+                resistance=self.r_load))
         return "\n".join(rows)
 
 

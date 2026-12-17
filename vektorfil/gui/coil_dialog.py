@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QLabel,
                                QLineEdit)
 
+from vektorfil import i18n
 from vektorfil.analysis.coil import awg_mm, design_coil
 from vektorfil.gui.filter_window import form_layout
 
@@ -21,10 +22,11 @@ class CoilDialog(QDialog):
     def __init__(self, parent, inductors=()):
         """inductors: (designator, henry) pairs of the current design."""
         super().__init__(parent)
-        self.setWindowTitle("Air-core coil")
-        lay = form_layout(self)
+        i18n.ensure_installed()
+        self.setWindowTitle(self.tr("Air-core coil"))
+        self._lay = form_layout(self)
         self.c_pick = QComboBox()
-        self.c_pick.addItem("Typed value", None)
+        self.c_pick.addItem(self.tr("Typed value"), None)
         for name, value in inductors:
             from vektorfil.gui.schematic import eng
             self.c_pick.addItem(f"{name}   {eng(value, 'H')}", value)
@@ -42,24 +44,30 @@ class CoilDialog(QDialog):
         self.e_pitch.setRange(0.0, 50.0)
         self.e_pitch.setDecimals(3)
         self.e_pitch.setSuffix(" mm")
-        self.e_pitch.setSpecialValueText("close wound")
-        lay.addRow("Inductor", self.c_pick)
-        lay.addRow("Inductance (nH)", self.e_l)
-        lay.addRow("Form diameter", self.e_form)
-        lay.addRow("Wire", self.c_awg)
-        lay.addRow("Turn spacing", self.e_pitch)
+        self.e_pitch.setSpecialValueText(self.tr("close wound"))
+        self.l_pick = QLabel(self.tr("Inductor"))
+        self.l_l = QLabel(self.tr("Inductance (nH)"))
+        self.l_form = QLabel(self.tr("Form diameter"))
+        self.l_wire = QLabel(self.tr("Wire"))
+        self.l_pitch = QLabel(self.tr("Turn spacing"))
+        self._lay.addRow(self.l_pick, self.c_pick)
+        self._lay.addRow(self.l_l, self.e_l)
+        self._lay.addRow(self.l_form, self.e_form)
+        self._lay.addRow(self.l_wire, self.c_awg)
+        self._lay.addRow(self.l_pitch, self.e_pitch)
         self.out = QLabel()
         self.out.setTextFormat(Qt.RichText)
         self.out.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        lay.addRow(self.out)
-        note = QLabel("Single-layer air core, Wheeler's formula (about 0.1 % for the current sheet). "
-                      "Leads, wire thickness effects and self-capacitance are not included: trim by "
-                      "spreading or squeezing the turns.")
-        note.setWordWrap(True)
-        lay.addRow(note)
+        self._lay.addRow(self.out)
+        self.note = QLabel(self.tr(
+            "Single-layer air core, Wheeler's formula (about 0.1 % for the current sheet). "
+            "Leads, wire thickness effects and self-capacitance are not included: trim by "
+            "spreading or squeezing the turns."))
+        self.note.setWordWrap(True)
+        self._lay.addRow(self.note)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
         bb.rejected.connect(self.reject)
-        lay.addRow(bb)
+        self._lay.addRow(bb)
         self.c_pick.currentIndexChanged.connect(self._picked)
         self.e_l.textChanged.connect(self.recalc)
         self.e_form.valueChanged.connect(self.recalc)
@@ -67,6 +75,23 @@ class CoilDialog(QDialog):
         self.e_pitch.valueChanged.connect(self.recalc)
         if inductors:
             self.c_pick.setCurrentIndex(1)
+        self.recalc()
+        i18n.signals.language_changed.connect(self._retranslate)
+
+    def _retranslate(self, *_):
+        """Update all texts of the open dialog after a language switch."""
+        self.setWindowTitle(self.tr("Air-core coil"))
+        self.c_pick.setItemText(0, self.tr("Typed value"))
+        self.e_pitch.setSpecialValueText(self.tr("close wound"))
+        self.l_pick.setText(self.tr("Inductor"))
+        self.l_l.setText(self.tr("Inductance (nH)"))
+        self.l_form.setText(self.tr("Form diameter"))
+        self.l_wire.setText(self.tr("Wire"))
+        self.l_pitch.setText(self.tr("Turn spacing"))
+        self.note.setText(self.tr(
+            "Single-layer air core, Wheeler's formula (about 0.1 % for the current sheet). "
+            "Leads, wire thickness effects and self-capacitance are not included: trim by "
+            "spreading or squeezing the turns."))
         self.recalc()
 
     def _picked(self):
@@ -80,15 +105,18 @@ class CoilDialog(QDialog):
         try:
             lt = parse_value(self.e_l.text(), 1e-9)
             if not lt:
-                raise ValueError("enter an inductance")
+                raise ValueError(self.tr("enter an inductance"))
             wire = awg_mm(self.c_awg.currentData()) * 1e-3
             pitch = self.e_pitch.value() * 1e-3
             d = design_coil(lt, self.e_form.value() * 1e-3, wire, pitch or None)
         except Exception as e:
             self.out.setText(f"<i>{e}</i>")
             return
-        self.out.setText(
-            f"Turns: <b>{d.turns:.2f}</b> &nbsp;(<b>{d.turns_whole}</b> turns give {d.l_whole * 1e9:.4g} nH)<br>"
-            f"Winding length: <b>{d.length * 1e3:.2f} mm</b> &nbsp; pitch {d.pitch * 1e3:.3f} mm<br>"
-            f"Coil diameter to wire centre: {d.mean_diameter * 1e3:.2f} mm<br>"
-            f"Wire in the winding: {d.wire_length * 1e3:.0f} mm (plus leads)")
+        self.out.setText(self.tr(
+            "Turns: <b>{turns:.2f}</b> &nbsp;(<b>{whole}</b> turns give {l_whole:.4g} nH)<br>"
+            "Winding length: <b>{length:.2f} mm</b> &nbsp; pitch {pitch:.3f} mm<br>"
+            "Coil diameter to wire centre: {diameter:.2f} mm<br>"
+            "Wire in the winding: {wire:.0f} mm (plus leads)").format(
+            turns=d.turns, whole=d.turns_whole, l_whole=d.l_whole * 1e9,
+            length=d.length * 1e3, pitch=d.pitch * 1e3,
+            diameter=d.mean_diameter * 1e3, wire=d.wire_length * 1e3))

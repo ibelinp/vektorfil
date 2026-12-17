@@ -6,10 +6,12 @@
     project    design files (.vfil)
 """
 from .design import (COUPLED, SERIES_FIRST, SHAPES, SHUNT_FIRST, SYMMETRIC, TYPES, ZIGZAG, DesignResult,
-                     FilterSpec, canonical_subtype, design, estimate_orders,
-                     resonator_unit, subtypes, auto_freqs)
+                     FilterSpec, approximation_label, canonical_subtype, design, estimate_orders,
+                     resonator_unit, response_label, series_label, shape_label, subtypes, subtype_label,
+                     auto_freqs)
 from .stdvalues import SERIES_NAMES
 
 __all__ = ["COUPLED", "SERIES_FIRST", "SHAPES", "SHUNT_FIRST", "SYMMETRIC", "TYPES", "ZIGZAG", "DesignResult",
-           "FilterSpec", "canonical_subtype", "design", "estimate_orders", "resonator_unit", "subtypes",
+           "FilterSpec", "approximation_label", "canonical_subtype", "design", "estimate_orders",
+           "resonator_unit", "response_label", "series_label", "shape_label", "subtypes", "subtype_label",
            "auto_freqs", "SERIES_NAMES"]

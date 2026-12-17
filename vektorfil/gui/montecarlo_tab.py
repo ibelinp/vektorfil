@@ -13,11 +13,12 @@ import traceback
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
-from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSpinBox,
+from PySide6.QtWidgets import (QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton, QSpinBox,
                                QVBoxLayout, QWidget)
 
 from vektorfil.analysis import montecarlo
 from vektorfil.gui.plotstyle import C_S11, C_S21, faded, new_plot
+from vektorfil.gui.widgets import DataComboBox
 
 
 class _Signals(QObject):
@@ -73,21 +74,22 @@ class MonteCarloTab(QWidget):
             e.setSingleStep(0.5)
             e.setValue(5.0)
             e.setSuffix(" %")
-        self.c_dist = QComboBox()
-        self.c_dist.addItems(["Uniform", "Gaussian (tolerance = 3σ)"])
-        self.btn = QPushButton("Run")
+        self.c_dist = DataComboBox()
+        self.c_dist.addItem(self.tr("Uniform"), "uniform")
+        self.c_dist.addItem(self.tr("Gaussian (tolerance = 3σ)"), "gaussian")
+        self.btn = QPushButton(self.tr("Run"))
         self.btn.clicked.connect(self.run)
-        for w in (QLabel("Runs"), self.s_runs, QLabel("  L ±"), self.e_tol_l, QLabel("  C ±"), self.e_tol_c,
-                  QLabel("  "), self.c_dist, self.btn):
+        for w in (QLabel(self.tr("Runs")), self.s_runs, QLabel(self.tr("  L ±")), self.e_tol_l,
+                  QLabel(self.tr("  C ±")), self.e_tol_c, QLabel("  "), self.c_dist, self.btn):
             row.addWidget(w)
         row.addStretch(1)
         col.addLayout(row)
-        self.stats = QLabel("Set the tolerances and press Run.")
+        self.stats = QLabel(self.tr("Set the tolerances and press Run."))
         col.addWidget(self.stats)
         self.plot = new_plot(bg, fg)
         self.plot.setYRange(-80, 2)
-        self.nom21 = self.plot.plot(name="S21 nominal", pen=pg.mkPen(C_S21, width=2))
-        self.nom11 = self.plot.plot(name="S11 nominal", pen=pg.mkPen(C_S11, width=1.5))
+        self.nom21 = self.plot.plot(name=self.tr("S21 nominal"), pen=pg.mkPen(C_S21, width=2))
+        self.nom11 = self.plot.plot(name=self.tr("S11 nominal"), pen=pg.mkPen(C_S11, width=1.5))
         self.bands = []
         for colour in (C_S21, C_S11):
             lo = pg.PlotCurveItem(pen=pg.mkPen(faded(colour, 120), width=0.8))
@@ -109,7 +111,7 @@ class MonteCarloTab(QWidget):
             c.setData([], [])
         self.result = None
         self.btn.setEnabled(True)
-        self.stats.setText("Set the tolerances and press Run.")
+        self.stats.setText(self.tr("Set the tolerances and press Run."))
 
     def settings(self):
         """Current settings, for design files."""
@@ -130,14 +132,15 @@ class MonteCarloTab(QWidget):
             return
         self.gen += 1
         f = self.window._freqs()
+        distribution = self.c_dist.currentData() or "uniform"
         kw = {"runs": self.s_runs.value(), "tol_l": self.e_tol_l.value() / 100,
               "tol_c": self.e_tol_c.value() / 100,
-              "dist": "gaussian" if self.c_dist.currentIndex() == 1 else "uniform"}
+              "dist": "gaussian" if distribution == "gaussian" else "uniform"}
         job = _Job(self.gen, res.ladder, f, kw)
         job.signals.done.connect(self._done)
         job.signals.failed.connect(self._failed)
         self.btn.setEnabled(False)
-        self.stats.setText(f"Running {kw['runs']} variations…")
+        self.stats.setText(self.tr("Running {runs} variations…").format(runs=kw["runs"]))
         self._design = res
         self.pool.start(job)
 
@@ -162,9 +165,14 @@ class MonteCarloTab(QWidget):
         self.plot.setYRange(max(-120.0, float(np.min(mc.s21_min)) - 5), 2)
         res = self._design
         st = mc.passband_stats(passband(res.spec, res.info, f))
-        txt = f"{mc.runs} runs, L ±{self.e_tol_l.value():g} %, C ±{self.e_tol_c.value():g} % " \
-              f"({self.c_dist.currentText().split(' ')[0].lower()})."
+        distribution = "gaussian" if self.c_dist.currentData() == "gaussian" else "uniform"
+        txt = self.tr("{runs} runs, L ±{tol_l:g} %, C ±{tol_c:g} % ({distribution}).").format(
+            runs=mc.runs, tol_l=self.e_tol_l.value(), tol_c=self.e_tol_c.value(),
+            distribution=self.tr("gaussian") if distribution == "gaussian" else self.tr("uniform"))
         if st:
-            txt += (f"  In the passband: worst S21 <b>{st['s21_worst']:.2f} dB</b> (nominal {st['s21_nom']:.2f}), "
-                    f"worst S11 <b>{st['s11_worst']:.1f} dB</b> (nominal {st['s11_nom']:.1f}).")
+            txt += "  " + self.tr(
+                "In the passband: worst S21 <b>{s21_worst:.2f} dB</b> (nominal {s21_nom:.2f}), "
+                "worst S11 <b>{s11_worst:.1f} dB</b> (nominal {s11_nom:.1f}).").format(
+                s21_worst=st["s21_worst"], s21_nom=st["s21_nom"],
+                s11_worst=st["s11_worst"], s11_nom=st["s11_nom"])
         self.stats.setText(txt)
