@@ -942,7 +942,8 @@ class FilterWindow(QMainWindow):
                 "Bandpass": self.tr("outside the band"),
                 "Bandstop": self.tr("inside the stopband"),
             }[sp.ftype]
-            self.l_est.setText(f"<i>{self.tr('choose a frequency {side}').format(side=side)}</i>")
+            message = self.tr("choose a frequency {side}").format(side=side)
+            self.l_est.setText(f"<i>{message}</i>")
             return
         self.l_est.setText(" · ".join(
             f"{approximation_label(k)} <b>{'—' if v is None else v}</b>" for k, v in res.items()))
@@ -1116,7 +1117,8 @@ class FilterWindow(QMainWindow):
         s21, s11 = r["s21_db"][i], r["s11_db"][i]
         if cur is self.cur_gd:
             gd = r["gd"][i] * 1e9
-            cur.show(f[i], f"{eng(f[i], 'Hz')}\n{self.tr('Delay')} {gd:.4g} ns\nS21 {s21:.3f} dB", [(gd, C_S21)])
+            delay = self.tr("Delay")
+            cur.show(f[i], f"{eng(f[i], 'Hz')}\n{delay} {gd:.4g} ns\nS21 {s21:.3f} dB", [(gd, C_S21)])
             return
         self.smith.mark(i)
         lines = [eng(f[i], "Hz"), f"S21 {s21:.3f} dB", f"S11 {s11:.2f} dB"]

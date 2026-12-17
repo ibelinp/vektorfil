@@ -89,6 +89,18 @@ def test_catalogue_is_present_and_complete():
             assert fields(source) == fields(translation), source
 
 
+def test_translation_catalogue_keeps_python_extraction_edge_cases():
+    """Guard Python strings that Qt's lupdate scanner only finds outside f-strings."""
+    root = ET.parse(ROOT / "vektorfil" / "translations" / "vektorfil_zh_CN.ts").getroot()
+    messages = {(context.findtext("name"), message.findtext("source"))
+                for context in root.findall("context") for message in context.findall("message")}
+    assert {
+        ("DiplexerModel", "Diplexer"),
+        ("FilterWindow", "Delay"),
+        ("FilterWindow", "choose a frequency {side}"),
+    } <= messages
+
+
 def test_project_contains_chinese_user_guide():
     chinese = app_paths.resource("docs", "index.zh-CN.html")
     english = app_paths.resource("docs", "index.html")

@@ -230,7 +230,8 @@ def touchstone_s3p(dx: Diplexer, f, title=""):
     f = np.asarray(f, float)
     sp = dx.sparams(f)
     S = [["S11", "S21", "S31"], ["S21", "S22", "S32"], ["S31", "S32", "S33"]]
-    lines = [f"! {title or QCoreApplication.translate('DiplexerModel', 'Diplexer')}",
+    default_title = QCoreApplication.translate("DiplexerModel", "Diplexer")
+    lines = [f"! {title or default_title}",
              "! Created by VektorFIL",
              "! " + QCoreApplication.translate(
                  "DiplexerModel", "Port 1 = common, port 2 = lowpass output, port 3 = highpass output"),
