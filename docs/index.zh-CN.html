@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VektorFIL 用户指南</title>
+<meta name="description" content="如何使用 VektorFIL 设计集总参数 L-C 滤波器与双工器，以及每一步背后的理论。">
+<meta name="author" content="Pieter Ibelings">
+<style>
+:root {
+  --bg: #fbfbfa; --panel: #f2f2ef; --text: #1d1d1b; --muted: #5d5d58; --rule: #dcdcd6;
+  --accent: #1f45b5; --accent-soft: #e6ecfb; --code: #f0efea; --warn: #8a5a00; --warn-bg: #fff5df;
+  --note-bg: #eef5ee; --note: #22602d;
+  --mono: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+  --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --serif: Georgia, "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181a; --panel: #1f2023; --text: #e6e6e2; --muted: #a2a29b; --rule: #34353a;
+    --accent: #8fb3ff; --accent-soft: #1d2740; --code: #232428; --warn: #f0c060; --warn-bg: #2e2716;
+    --note-bg: #17271a; --note: #8fd39b;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17181a; --panel: #1f2023; --text: #e6e6e2; --muted: #a2a29b; --rule: #34353a;
+  --accent: #8fb3ff; --accent-soft: #1d2740; --code: #232428; --warn: #f0c060; --warn-bg: #2e2716;
+  --note-bg: #17271a; --note: #8fd39b;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 var(--sans); }
+a { color: var(--accent); }
+.layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+nav.toc { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 28px 18px 40px 24px;
+  border-right: 1px solid var(--rule); font-size: 14px; }
+nav.toc .brand { font-weight: 700; font-size: 19px; letter-spacing: .2px; margin-bottom: 2px; }
+nav.toc .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+.lang-switch { display: inline-block; margin: 0 0 14px; font-size: 13px; color: var(--accent); text-decoration: none;
+  border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; }
+.lang-switch:hover { background: var(--accent-soft); }
+nav.toc ol { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+nav.toc li { margin: 2px 0; }
+nav.toc a { color: var(--text); text-decoration: none; display: block; padding: 3px 8px; border-radius: 6px; }
+nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+nav.toc .grp { margin: 14px 0 4px 8px; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; }
+main { padding: 36px 48px 80px; max-width: 980px; }
+h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; }
+.lede { color: var(--muted); font-size: 18px; margin: 0 0 28px; max-width: 760px; }
+.byline { color: var(--muted); font-size: 15px; margin: -2px 0 14px; }
+.byline b { color: var(--text); }
+h2 { font-size: 25px; margin: 56px 0 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+h3 { font-size: 19px; margin: 30px 0 6px; }
+h4 { font-size: 16px; margin: 20px 0 4px; }
+p, li { max-width: 800px; }
+code, kbd { font-family: var(--mono); font-size: .9em; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+kbd { border: 1px solid var(--rule); border-bottom-width: 2px; }
+pre { font-family: var(--mono); font-size: 14px; background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+figure { margin: 18px 0 26px; }
+figure img { width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 8px; display: block; background: #fff; }
+figure.narrow img { width: auto; max-width: 100%; }
+figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0 20px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--rule); }
+th { background: var(--panel); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+.step { display: inline-block; width: 1.35em; height: 1.35em; line-height: 1.35em; border-radius: 50%;
+        background: var(--accent); color: #fff; text-align: center; font-size: 0.8em; font-weight: 700;
+        margin-right: 0.3em; vertical-align: 0.1em; }
+.eq { font-family: var(--serif); font-size: 17px; background: var(--panel); border-left: 3px solid var(--accent);
+  padding: 9px 14px; margin: 12px 0; border-radius: 0 6px 6px 0; overflow-x: auto; }
+.eq i { font-style: italic; }
+.note, .warn { padding: 10px 14px; border-radius: 8px; margin: 14px 0; max-width: 820px; }
+.note { background: var(--note-bg); border-left: 3px solid var(--note); }
+.warn { background: var(--warn-bg); border-left: 3px solid var(--warn); }
+.note b, .warn b { display: inline; }
+.steps { counter-reset: step; list-style: none; padding-left: 0; }
+.steps > li { counter-increment: step; position: relative; padding-left: 40px; margin: 10px 0; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px;
+  border-radius: 50%; background: var(--accent); color: var(--bg); font-weight: 700; font-size: 14px;
+  display: flex; align-items: center; justify-content: center; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 18px; }
+.kv dt { font-weight: 600; }
+.kv dd { margin: 0; }
+.theme-btn { margin-top: 18px; font: inherit; font-size: 13px; color: var(--text); background: var(--panel);
+  border: 1px solid var(--rule); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+footer { margin-top: 70px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--rule); padding-top: 16px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); padding: 18px 16px; }
+  main { padding: 24px 16px 60px; }
+  h1 { font-size: 28px; }
+  .kv { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="目录">
+  <div class="brand">VektorFIL</div>
+  <div class="sub">用户指南与理论</div>
+  <a class="lang-switch" href="index.html" hreflang="en" lang="en">English</a>
+  <ol>
+    <li class="grp">入门</li>
+    <li><a href="#intro">VektorFIL 是什么</a></li>
+    <li><a href="#install">安装与运行</a></li>
+    <li><a href="#quickstart">一分钟完成第一个滤波器</a></li>
+    <li><a href="#tour">主窗口</a></li>
+    <li><a href="#inputs">输入数值</a></li>
+    <li class="grp">滤波器设计</li>
+    <li><a href="#types">响应类型与逼近方式</a></li>
+    <li><a href="#settings">技术规格</a></li>
+    <li><a href="#mask">阶梯阻带模板</a></li>
+    <li><a href="#lowpass">低通与高通</a></li>
+    <li><a href="#bandpass">带通电路</a></li>
+    <li><a href="#coupled">耦合谐振器带通</a></li>
+    <li><a href="#tem">同轴谐振器</a></li>
+    <li><a href="#symmetric">准对称带通</a></li>
+    <li><a href="#zigzag">锯齿形椭圆带通</a></li>
+    <li><a href="#bandstop">带阻</a></li>
+    <li><a href="#single">单端接滤波器</a></li>
+    <li><a href="#diplexer">双工器工具</a></li>
+    <li><a href="#analysis">标记、史密斯圆图与时域</a></li>
+    <li class="grp">制作与实现</li>
+    <li><a href="#q">元件 Q</a></li>
+    <li><a href="#stdvalues">标准元件值</a></li>
+    <li><a href="#montecarlo">蒙特卡洛容差分析</a></li>
+    <li><a href="#coil">空芯线圈</a></li>
+    <li><a href="#files">设计文件与报告</a></li>
+    <li><a href="#export">导出：S2P、S3P、SPICE</a></li>
+    <li><a href="#limits">限制与提示信息</a></li>
+    <li class="grp">理论</li>
+    <li><a href="#th-functions">传递函数</a></li>
+    <li><a href="#th-approx">逼近</a></li>
+    <li><a href="#th-placer">传输零点的配置</a></li>
+    <li><a href="#th-synthesis">梯形网络综合</a></li>
+    <li><a href="#th-band">从低通到带通</a></li>
+    <li><a href="#th-coupled">耦合谐振器</a></li>
+    <li><a href="#th-precision">数值精度</a></li>
+    <li class="grp">参考</li>
+    <li><a href="#glossary">术语表</a></li>
+    <li><a href="#refs">参考文献</a></li>
+    <li><a href="#author">作者简介</a></li>
+  </ol>
+  <button class="theme-btn" id="themeBtn" type="button">切换深色 / 浅色</button>
+</nav>
+
+<main>
+<h1>VektorFIL 用户指南</h1>
+<p class="byline">作者：<b>Pieter Ibelings</b> · <a href="#author">关于作者</a></p>
+<p class="lede">只需输入一份技术规格，就能设计集总参数 L-C 滤波器与双工器，并在输入过程中实时看到原理图和响应更新；其背后是真正的网络综合，而不是查表。本指南会解释每一个控件，并给出恰到好处的理论，帮助你理解程序在做什么以及为什么这样做。</p>
+
+<!-- ================================================================== -->
+<h2 id="intro">VektorFIL 是什么</h2>
+<p>VektorFIL 是一款教学用的射频设计工具。它的滤波器设计器延续了交互式 L-C 滤波器程序的悠久传统：选择响应类型（低通、高通、带通、带阻）、逼近方式（巴特沃斯、切比雪夫、贝塞尔、椭圆）和电路，输入频率与阻抗，带有元件值的完整原理图立即出现，同时还给出仿真响应。</p>
+<p>在它的底层是一个<em>综合引擎</em>。它不从印刷表格中查阅元件值，而是针对你的规格精确计算滤波器的传递函数，然后以 50 位或更多有效数字从传递函数中逐个元件提取出电路。所用的方法正是 G.&nbsp;Szentirmai 为其 S/FILSYN 程序所描述的方法（该程序的手册如今已属于公有领域），也见于经典的滤波器综合文献（参见<a href="#refs">参考文献</a>）。你会注意到以下结果：</p>
+<ul>
+  <li>任意纹波、任意截止衰减和最高 25 阶的任意阶数都能实现，不限于表格中列出的值；</li>
+  <li>偶数阶椭圆滤波器可以在等端接条件下实现；</li>
+  <li>频带边缘会精确落在你要求的位置，包括窄带耦合谐振器滤波器——它们的经典公式只是近似；</li>
+  <li>还能实现一些表格从未涵盖的电路：最少电感（“锯齿形”）椭圆带通、准对称带通滤波器、单端接滤波器以及双工器。</li>
+</ul>
+<p>每个设计都会通过仿真成品电路，并与它所依据的传递函数对比来进行验证。</p>
+
+<!-- ================================================================== -->
+<h2 id="install">安装与运行</h2>
+<h3>Windows：安装程序</h3>
+<p>从 <a href="https://github.com/ibelinp/vektorfil/releases">GitHub 页面</a>的 <b>Releases</b> 部分下载 <code>VektorFIL-&lt;version&gt;-setup.exe</code> 并运行。不需要管理员权限（除非你另行选择，否则会为当前用户安装），也不需要 Python。安装程序会把 VektorFIL 和本用户指南添加到“开始”菜单。同一程序也提供便携版 zip 包：将它解压到任意位置，然后运行 <code>VektorFIL.exe</code>。</p>
+<p>对于新的、未经签名的程序，Windows 可能显示 SmartScreen 警告；请选择<b>更多信息（More info）→ 仍要运行（Run anyway）</b>。</p>
+<h3>macOS</h3>
+<p>对于采用 Apple 芯片（M1 或更新）的 Mac，从同一个 Releases 页面下载 <code>VektorFIL-&lt;version&gt;-macos-arm64.zip</code>，解压后将 <b>VektorFIL.app</b> 拖入<b>应用程序（Applications）</b>文件夹。该应用未经过 Apple 公证（这需要付费开发者账户），因此首次启动需要额外一步：先打开一次，然后进入<b>系统设置（System Settings）→ 隐私与安全性（Privacy &amp; Security）</b>，点击<b>仍要打开（Open Anyway）</b>（在较旧的 macOS 版本中：右键点击应用，选择<b>打开（Open）</b>，再点一次<b>打开（Open）</b>）。如果 macOS 提示应用已损坏，请在“终端”中运行 <code>xattr -dr com.apple.quarantine /Applications/VektorFIL.app</code>。Intel Mac：请从源码运行（见下文）。</p>
+<h3>Linux</h3>
+<p>对于运行 Ubuntu 22.04、Debian 12、Fedora 36 或更新版本的 64 位 PC，下载 <code>VektorFIL-&lt;version&gt;-linux-x86_64.tar.gz</code>，解压到任意位置，然后启动其中的程序：</p>
+<pre>tar xzf VektorFIL-&lt;version&gt;-linux-x86_64.tar.gz
+VektorFIL/VektorFIL</pre>
+<p>它使用桌面环境常见的库；如果 Qt 报告缺少“xcb”插件，请安装 <code>libxcb-cursor0</code>（Ubuntu/Debian）或 <code>xcb-util-cursor</code>（Fedora）。</p>
+<h3>从源码运行（任意平台）</h3>
+<p>VektorFIL 使用 Python 编写，需要 Python 3.10 或更新版本。</p>
+<pre>python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt      # Windows
+# .venv/bin/python -m pip install -r requirements.txt        # Linux / macOS
+.venv/Scripts/python -m vektorfil</pre>
+<p>在 Windows 上，你也可以双击项目文件夹中的 <code>VektorFIL Filter.bat</code>。双工器工具可从<b>工具（Tools）→ 双工器（Diplexer…）</b>打开，也可以单独启动：<code>python -m vektorfil.gui.diplexer_window</code>。</p>
+<p>程序依赖 <code>numpy</code>、<code>scipy</code>、<code>mpmath</code>（高精度运算）、<code>PySide6</code>（Qt 用户界面）和 <code>pyqtgraph</code>（绘图）。回归测试使用 <code>python -m pytest tests</code> 运行；<code>python -m vektorfil --selftest</code> 可在不打开窗口的情况下执行一次快速检查。</p>
+<p>界面启动时使用操作系统的语言（英语或简体中文），可随时在<b>语言（Language）</b>菜单中切换，所选语言会被记住。也可以为单次运行指定语言，例如 <code>python -m vektorfil --lang zh_CN</code>，或设置环境变量 <code>VEKTORFIL_LANGUAGE</code>。</p>
+<h3>帮助菜单</h3>
+<p><b>帮助（Help）</b>菜单可打开本指南（<kbd>F1</kbd>）、GitHub 页面、错误日志所在的文件夹、许可证文本，以及显示版本号的“关于”对话框。</p>
+<div class="note"><b>如果出了问题：</b>意外错误会显示在状态栏中，并写入应用程序数据文件夹里的 <code>vektorfil.log</code>（Windows 上为 <code>%LOCALAPPDATA%\VektorFIL</code>；<b>帮助（Help）→ 显示日志文件夹（Show log folder）</b>可打开该文件夹）。程序会继续运行。</div>
+
+<!-- ================================================================== -->
+<h2 id="quickstart">一分钟完成第一个滤波器</h2>
+<ol class="steps">
+  <li>启动程序。此时已经设计好一个 100&nbsp;MHz、5 阶的切比雪夫低通滤波器。</li>
+  <li>在 <b><span class="step">1</span> 响应（Response）</b> 下点击 <b>低通（Lowpass）</b>；在 <b><span class="step">2</span> 逼近（Approximation）</b> 下选择 <b>切比雪夫（Chebyshev）</b>；在 <b><span class="step">3</span> 电路（Circuit）</b> 下选择 <b>串联元件在前（Series element first）</b>。</li>
+  <li>在 <b><span class="step">4</span> 技术规格（Specification）</b> 下，将截止频率输入为 <code>70</code>，阶数设为 <code>7</code>，通带纹波设为 <code>0.25</code>。</li>
+  <li>绘图和原理图会在你输入时实时更新。左侧面板底部的摘要会显示输出电阻和 3&nbsp;dB 频率。</li>
+  <li>将鼠标悬停在响应图上可读取 S21 和 S11；打开 <b>元件值（Element values）</b>可查看可复制的列表，或使用 <b>文件（File）→ 导出（Export）</b>生成 S2P 文件或 SPICE 网表。</li>
+</ol>
+<figure><img src="img/main_window.png" alt="主窗口：70 MHz 的 7 阶切比雪夫低通">
+<figcaption>主窗口：左侧是以五个步骤呈现的技术规格，右侧上方是响应图，下方是原理图。</figcaption></figure>
+
+<!-- ================================================================== -->
+<h2 id="tour">主窗口</h2>
+<h3>左侧：逐步设置的技术规格</h3>
+<dl class="kv">
+  <dt><span class="step">1</span> 响应（Response）</dt><dd>低通、高通、带通或带阻。</dd>
+  <dt><span class="step">2</span> 逼近（Approximation）</dt><dd>巴特沃斯、切比雪夫、贝塞尔或椭圆，可选择<b>单端接（singly terminated）</b>。对于偶数阶椭圆滤波器，还可选择 <b>C 型</b>（等端接）或 <b>B 型</b>（不等端接）。</dd>
+  <dt><span class="step">3</span> 电路（Circuit）</dt><dd>滤波器的构建方式：列表中提供当前响应类型和逼近方式下存在的电路。</dd>
+  <dt><span class="step">4</span> 技术规格（Specification）</dt><dd>阻抗、频率、阶数（并实时估计所需阶数）、纹波、边缘衰减、椭圆阻带，以及耦合滤波器的谐振器设置。详见<a href="#settings">技术规格</a>。</dd>
+  <dt><span class="step">5</span> 元件（Components）</dt><dd>仿真中使用的标准元件值与元件 Q 值。</dd>
+</dl>
+<p>五个步骤下方有一段摘要描述结果：输出电阻、频带边缘、阻带、谐振器范围以及任何警告。</p>
+<p><b>文件（File）</b>菜单用于打开和保存设计，并可写出报告、图片、S2P 文件和 SPICE 网表；程序还会在下次启动时重新打开你上次关闭时正在处理的设计（参见<a href="#files">设计文件与报告</a>）。<b>工具（Tools）</b>菜单包含双工器设计器和<a href="#coil">空芯线圈</a>计算器。</p>
+<h3>右侧：结果</h3>
+<dl class="kv">
+  <dt>响应（Response）</dt><dd>以 dB 表示的 S21（传输）和 S11（反射）。悬停可读取数值。使用标准值时，会用虚线显示理想响应以便比较。<b>视图（View）→ 绘图范围（Plot range）</b>用于设置频率范围（默认为自动）和点数。</dd>
+  <dt>群时延（Group delay）</dt><dd>以 ns 为单位的群时延。</dd>
+  <dt>史密斯圆图（Smith chart）</dt><dd>史密斯圆图上的 S11；悬停可查看频率和输入阻抗。参见<a href="#analysis">标记、史密斯圆图与时域</a>。</dd>
+  <dt>时域（Time domain）</dt><dd>阶跃响应和冲激响应。</dd>
+  <dt>蒙特卡洛（Monte Carlo）</dt><dd>考虑元件容差时响应的散布范围；参见<a href="#montecarlo">蒙特卡洛容差分析</a>。</dd>
+  <dt>元件值（Element values）</dt><dd>一份文本列表，使用与原理图相同的位号，并包含谐振器的谐振频率。</dd>
+  <dt>原理图（Schematic）</dt><dd>位于绘图下方。每个元件都带有位号（L1、L2……C1、C2……传输线为 TL1……）及其数值。串联元件标在上方，并联元件标在右侧。端口标为 (1) 和 (2)，并注明其端接。较长的滤波器会横向滚动，而不是缩小显示。</dd>
+</dl>
+<p>状态栏显示设计耗时以及任何问题。设计在后台逐个计算，窗口从不会冻结。</p>
+
+<!-- ================================================================== -->
+<h2 id="inputs">输入数值</h2>
+<ul>
+  <li><b>单位。</b>不带后缀的数字使用字段标签中显示的单位（MHz、Ω、nH、pF……）。</li>
+  <li><b>工程后缀</b>在各处都适用：<code>70M</code>、<code>1.5G</code>、<code>2.2k</code>、<code>27n</code>、<code>4.7p</code>，或直接写 <code>1e8</code>。</li>
+  <li><b>箭头。</b>频率和带宽每次点击步进 1&nbsp;%，谐振器数值步进 2&nbsp;%，纹波步进 0.01&nbsp;dB，Amin 步进 1&nbsp;dB。<kbd>Ctrl</kbd>+单击或 <kbd>PgUp</kbd>/<kbd>PgDn</kbd> 可一次走十步。到达某个数值可用范围的端点时，箭头会停止。</li>
+  <li><b>实时更新。</b>每次更改都会在大约十分之一秒后触发一次新的设计。大多数设计耗时 20–100&nbsp;ms；高阶椭圆和贝塞尔设计可能需要几秒钟（状态栏会显示“正在计算…（Computing…）”）。</li>
+  <li><b>留空表示自动。</b>“边缘衰减（Edge attenuation）”或“谐振器 L（Resonator L）”之类的字段会以灰色显示其默认值；留空即使用该默认值。</li>
+</ul>
+
+<!-- ================================================================== -->
+<h2 id="types">响应类型与逼近方式</h2>
+<div class="tablewrap"><table>
+<tr><th>逼近方式</th><th>通带</th><th>阻带</th><th>适用场合</th></tr>
+<tr><td>巴特沃斯（Butterworth）</td><td>最大平坦，截止处为 3&nbsp;dB</td><td>单调，6·N&nbsp;dB/倍频程</td>
+    <td>平滑、简单的响应即可；低频时匹配和时延最佳</td></tr>
+<tr><td>切比雪夫（Chebyshev）</td><td>等纹波</td><td>单调，比巴特沃斯更陡</td>
+    <td>可以接受通带纹波（以及相应的回波损耗纹波）以换取更好的选择性</td></tr>
+<tr><td>贝塞尔（Bessel）</td><td><em>时延</em>最大平坦</td><td>滚降缓慢</td>
+    <td>脉冲和时域保真度比选择性更重要（最高 15 阶）</td></tr>
+<tr><td>椭圆（Cauer-Chebyshev）</td><td>等纹波</td><td>等极小值，含传输零点</td>
+    <td>在给定电感数量的情况下，需要最陡的过渡带</td></tr>
+<tr><td>巴特沃斯 / 切比雪夫 / 椭圆，<em>单端接</em></td><td>同上</td><td>同上</td>
+    <td>一端必须面对开路或短路，例如<a href="#diplexer">双工器</a>的各通道</td></tr>
+</table></div>
+<h3>全极点与椭圆滤波器的选择</h3>
+<p><em>全极点</em>滤波器（巴特沃斯、切比雪夫、贝塞尔）的所有传输零点都在直流或无穷远处：衰减在离开通带后持续上升。<em>椭圆</em>滤波器则把一些零点放在有限的频率上，因此衰减在相邻陷波之间会回落到一个保证的最小值（Amin）。在电感数量相同时，椭圆滤波器的选择性要强得多；但在<em>元件</em>数量相同时，全极点滤波器往往更胜一筹，而且能达到更深的极限衰减。椭圆滤波器对元件容差也更敏感。</p>
+<h3>偶数阶椭圆：B 型与 C 型</h3>
+<p>经典的偶数阶椭圆函数在无穷远处没有零点，无法用 L-C 梯形网络实现。VektorFIL 将两个零点移到无穷远（<b>B 型</b>，端接略微不等），然后通过一种把反射零点放在直流的频率变换，使两端端接相等（<b>C 型</b>，默认）。两者都针对你给出的阻带边缘，按精确的等极小值设计计算。</p>
+<h3>需要多高的阶数？</h3>
+<p>在阶数旁边，<b>所需阶数（Order needed）</b>接收一个衰减值以及你需要达到该衰减的频率，并立即显示在当前响应类型、截止频率和纹波下，每种逼近方式达到该指标所需的最低阶数。在上面的<a href="#quickstart">示例</a>中，对于 70&nbsp;MHz、0.25&nbsp;dB 的低通，要在 150&nbsp;MHz 处达到 50&nbsp;dB，需要 8 阶（巴特沃斯）、6 阶（切比雪夫）或 5 阶（椭圆）；贝塞尔滤波器无法达到（显示“—”）。</p>
+
+<!-- ================================================================== -->
+<h2 id="settings">技术规格</h2>
+<dl class="kv">
+  <dt>阻抗 R（Impedance R）</dt><dd>端接阻抗（通常两端相同，除非电路使两端不等，此时摘要会以“输出电阻（Output R）”报告）。</dd>
+  <dt>截止 / 中心频率（Cutoff / Center frequency）</dt><dd>低通和高通：截止频率。带通和带阻：中心频率。对大多数带通电路而言，这是<em>几何</em>中心 √(f<sub>lo</sub>·f<sub>hi</sub>)；准对称电路使用算术中心。</dd>
+  <dt>带宽（Bandwidth）</dt><dd>带通和带阻：两个截止点之间的宽度。</dd>
+  <dt>阶数（Order）</dt><dd>低通原型的无功支路数量（N）。N 阶带通有 N 个谐振器。</dd>
+  <dt>通带纹波（Passband ripple）</dt><dd>仅适用于切比雪夫和椭圆。0.1&nbsp;dB 纹波对应约 16.4&nbsp;dB 回波损耗；0.01&nbsp;dB 对应 26.4&nbsp;dB。</dd>
+  <dt>边缘衰减（Edge attenuation）</dt><dd>截止点（或频带边缘）处的衰减，也就是截止频率的定义位置。默认值：巴特沃斯和贝塞尔为 3.01&nbsp;dB，切比雪夫为纹波值。你可以把截止点定义在任何其他衰减处（对切比雪夫而言，可以是任何不小于纹波的值）；滤波器会被缩放，使截止频率处恰好具有该损耗。</dd>
+  <dt>阻带设定方式（Stopband set by）</dt><dd>仅适用于椭圆。<b>最小衰减（Minimum attenuation）</b>（Amin）：阻带边缘随之确定。<b>阻带频率（Stopband frequency）</b>（Fs）：Amin 随之确定。<b>阶梯模板（Stepped mask）</b>：以分步形式给出的阻带要求，参见<a href="#mask">阶梯阻带模板</a>。摘要会报告阻带和传输零点。</dd>
+  <dt>谐振器 L / C / 线 Z0（Resonator L / C / line Z0）</dt><dd>仅适用于耦合谐振器带通电路；参见<a href="#coupled">耦合谐振器带通</a>。</dd>
+  <dt>精确频带边缘（Exact band edges）</dt><dd>仅适用于耦合电路；见下文。</dd>
+</dl>
+<p>在 <b><span class="step">5</span> 元件（Components）</b>下，<b>取值（Values）</b>可选择理想值，或 5&nbsp;%（E24）、2&nbsp;%（E48）、1&nbsp;%（E96）标准值（参见<a href="#stdvalues">标准元件值</a>）；<b>电感 Q（Inductor Q）</b>和<b>电容 Q（Capacitor Q）</b>用于加入损耗（参见<a href="#q">元件 Q</a>）。</p>
+<figure><img src="img/lowpass_elliptic.png" alt="7 阶椭圆低通"><figcaption>一个 Amin&nbsp;=&nbsp;60&nbsp;dB 的 7 阶椭圆低通：串联臂中的三个并联谐振器（陷波器）产生陷波；摘要列出了阻带边缘和各零点频率。</figcaption></figure>
+
+<!-- ================================================================== -->
+<h2 id="mask">阶梯阻带模板</h2>
+<figure><img src="img/mask_markers.png" alt="针对阶梯模板设计并带有标记的椭圆低通">
+<figcaption>一个 8 阶椭圆型低通，对照 125 至 200&nbsp;MHz 要求 40&nbsp;dB、更高频率要求 60&nbsp;dB 的模板（虚线阶梯）。两个台阶以相同的裕量满足，+15.7&nbsp;dB。三个标记显示 100、125 和 200&nbsp;MHz 处的数值。</figcaption></figure>
+<p>经典椭圆滤波器针对单一要求是最优的：一个阻带边缘配一个衰减值。实际规格常常是分段的，例如刚过通带要求 40&nbsp;dB、更远处要求 60&nbsp;dB。选择<b>阻带设定方式（Stopband set by）→ 阶梯模板（Stepped mask）</b>，以 MHz 为单位按 <code>start-stop:dB</code> 的形式输入各段，段与段之间用逗号分隔：</p>
+<pre>125-200:40, 200-:60</pre>
+<p>终止频率留空表示“及以上”。对于高通，在截止频率以下写出各段（<code>0-60:60, 60-80:40</code>）；对于带通，在两侧分别给出各段（<code>0-80:40, 125-:40</code>）。VektorFIL 会保持你设定的阶数，并移动陷波位置，直到每一段都具有相同且尽可能大的裕量（即<a href="#th-placer">理论：传输零点的配置</a>中所述的零点配置）。模板会绘制在响应图上，摘要则显示裕量：满足模板时为正；未满足时以红色显示并给出警告，此时应提高阶数或放宽模板。结果仍然是带椭圆型梯形网络的精确等纹波设计。</p>
+
+<!-- ================================================================== -->
+<h2 id="lowpass">低通与高通</h2>
+<p>提供两种电路，按输入端的元件命名：</p>
+<ul>
+  <li><b>并联元件在前（Shunt element first）</b>：低通以接地电容开头。对奇数阶，它比另一种电路少用一个电感；由于电感体积更大、成本更高、损耗也更大，这通常是首选。</li>
+  <li><b>串联元件在前（Series element first）</b>：低通以串联电感开头。当输入端的串联元件能配合滤波器周围的电路（例如双工器）时使用。</li>
+</ul>
+<p>对于椭圆低通滤波器，并联元件在前会把谐振器做成串联臂中的并联 L-C 谐振回路；串联元件在前则把它们做成对地的串联 L-C 陷波器。高通就是交换所有 L 和 C 的低通（L′&nbsp;=&nbsp;1/(ω<sub>c</sub><sup>2</sup>C)，C′&nbsp;=&nbsp;1/(ω<sub>c</sub><sup>2</sup>L)），因此对高通而言，是<em>串联</em>元件在前才更省电感。“元件值（Element values）”选项卡会显示两种方式下的元件数量。</p>
+
+<!-- ================================================================== -->
+<h2 id="bandpass">带通电路</h2>
+<div class="tablewrap"><table>
+<tr><th>电路</th><th>结构</th><th>适用场合</th></tr>
+<tr><td>并联 / 串联元件在前</td><td>完整变换：每个串联 L 变成串联 L-C，每个并联 C 变成并联 L‖C
+    （椭圆：每个陷波器变成一对陷波器）</td><td>宽带宽（&gt;&nbsp;30&nbsp;%）；对任意带宽都精确</td></tr>
+<tr><td>并联谐振器，电容耦合</td><td>等 L 的并联谐振器，由串联电容耦合</td><td rowspan="3">窄带宽（&lt;&nbsp;20–30&nbsp;%）；电感或电容取等值；元件值实用</td></tr>
+<tr><td>并联谐振器，电感耦合</td><td>等 C 的并联谐振器，由串联电感耦合</td></tr>
+<tr><td>串联谐振器，并联 C 耦合</td><td>等 L 的串联谐振器，由并联电容耦合</td></tr>
+<tr><td>管形（Tubular）</td><td>串联电感之间由电容 π 网络连接，每端和每个连接点都有一个接地电容</td>
+    <td>经典的同轴“管形”结构</td></tr>
+<tr><td>翻转管形（Tumbular）</td><td>管形电路交换所有 L 和 C：串联电容之间由电感 π 网络连接，每端和每个连接点都有一个接地电感</td>
+    <td>与管形相同的通带，但下侧裙边更陡（响应更像高通）</td></tr>
+<tr><td>同轴谐振器，电容耦合</td><td>与电容耦合滤波器相同，但使用短路的传输线谐振器并加装加载电容</td><td>陶瓷同轴谐振器滤波器</td></tr>
+<tr><td>准对称（Carassa 电路）</td><td>串联谐振器与并联倒相电容</td><td>10–50&nbsp;% 带宽，且裙边对称</td></tr>
+<tr><td>锯齿形，电感最少（Saal–Ulbrich）</td><td>椭圆，电感数量最少</td><td>电感数量最少的高选择性椭圆带通（偶数阶）</td></tr>
+</table></div>
+<p><b>为什么不总是使用完整变换？</b>在窄带宽下，它的元件值会相差极大：串联电感变得极大，并联电感变得极小，它们的寄生参数会占主导地位。耦合谐振器滤波器让所有谐振器保持一致，并把阻抗变换吸收到耦合元件中。</p>
+
+<!-- ================================================================== -->
+<h2 id="coupled">耦合谐振器带通</h2>
+<figure><img src="img/bandpass_capacitive.png" alt="电容耦合带通"><figcaption>一个 5 阶、0.1&nbsp;dB 纹波的切比雪夫带通，采用并联谐振器和电容耦合，100&nbsp;MHz / 5&nbsp;MHz：五个相等的电感，期间为耦合电容。</figcaption></figure>
+<h3>谐振器取值及其可用范围</h3>
+<p>所有谐振器共用一个数值：电感（电容耦合、并联 C 耦合、管形）、电容（电感耦合、翻转管形）或线阻抗（同轴谐振器）。它可以在一个<em>可用范围</em>内自由选择，摘要会显示该范围：</p>
+<ul>
+  <li>在范围的一端，某个端部耦合元件会缩小到零（电容耦合滤波器的端部耦合电容变为无穷大，可以直接省略：这是省去两个元件的常用技巧）；</li>
+  <li>在另一端，某个谐振器元件会变为负值。</li>
+</ul>
+<p>字段留空则自动取值，也可以手动输入，或用箭头在范围内逐步调节。超出范围的值会被拉到最近的一端（并在摘要中给出提示）。</p>
+<h3>精确频带边缘</h3>
+<p>耦合谐振器公式是窄带近似：直接按公式构建时，频带会略微偏窄且偏离中心（在 5&nbsp;% 带宽时偏零点几个百分点，带宽越宽偏差越大）。勾选<b>精确频带边缘（Exact band edges）</b>（默认）后，VektorFIL 会仿真滤波器、测量边缘并重新调谐，直到它们精确落在规格上。取消勾选则得到原始公式的结果：此时改变谐振器取值会使边缘移动，而摘要会以红色显示实际边缘。</p>
+<p>启用精确边缘后，谐振器取值只会改变两侧裙边的平衡。窄带宽时这种影响很小（不对称主要来自电路本身）；带宽越宽，影响越大。</p>
+<h3>管形电路（Tubular）</h3>
+<figure><img src="img/bandpass_tubular.png" alt="管形带通"><figcaption>一个 1&nbsp;GHz 的 3 阶管形带通：接地电容、电感、π 网络、电感、π 网络、电感、接地电容。</figcaption></figure>
+<p>管形滤波器由串联谐振器、并联 C 耦合滤波器精确推导而来：每个串联谐振器的电容被拆分到其电感两侧（端部谐振器将整个电容保留在内侧），然后每个由此得到的电容 T 形网络被转换为等效的 π 网络。它的响应与并联 C 耦合滤波器完全相同。</p>
+<h3>翻转管形电路（Tumbular）</h3>
+<figure><img src="img/bandpass_tumbular.png" alt="翻转管形带通"><figcaption>与上面相同的 3 阶规格，但做成翻转管形：接地电感、电容、电感 π 网络、电容、电感 π 网络、电容、接地电感。</figcaption></figure>
+<p>翻转管形是作者自己使用多年并手工设计的电路：它是把管形滤波器中的每个电感换成电容、每个电容换成电感。VektorFIL 会针对同一规格设计出精确的管形电路，然后围绕中心频率 f<sub>0</sub> 交换每个元件：</p>
+<p class="eq">C′ = 1 / (ω<sub>0</sub>² L) &nbsp;&nbsp;&nbsp; L′ = 1 / (ω<sub>0</sub>² C)</p>
+<p>这会把每个频率 f 映射到 f<sub>0</sub>²/f。频带边缘（关于 f<sub>0</sub> 几何对称）相互映射，因此通带、纹波和边缘完全保持不变，而两侧裙边互换位置：管形陡峭的上侧裙边变成陡峭的下侧裙边，从而让翻转管形具有更像高通的响应。此时共享的谐振器取值变为串联电容。</p>
+<h3>端部线圈：更宽的谐振器范围</h3>
+<figure><img src="img/bandpass_endcoils.png" alt="带端部线圈的管形带通"><figcaption>一个 5 阶管形滤波器，100&nbsp;MHz / 20&nbsp;MHz，使用 800&nbsp;nH 的谐振器电感：已超出普通上限，因此每个端口的接地电容之前都加了一个串联端部线圈。</figcaption></figure>
+<p>提高管形滤波器的谐振器电感可以平衡两侧裙边（下侧裙边更陡，上侧裙边变缓），但普通管形电路存在一个上限，此时每端的接地电容已经缩小到零。端部电容必须使端接电阻 R 看起来等于更大的谐振器所需的更大电阻，而电容网络只能把电阻<em>向下</em>变换。超过该上限就需要负电容。</p>
+<p>勾选<b>端部线圈（End coils）</b>后，VektorFIL 会在每个端部电容之前增加一个串联电感，从而越过该上限。对于所需的电阻 R<sub>e</sub> &gt; R，两个端部元件为</p>
+<p class="eq">X<sub>L</sub> = √(R (R<sub>e</sub> − R)) &nbsp;&nbsp;&nbsp; B<sub>C</sub> = X<sub>L</sub> / (R R<sub>e</sub>)</p>
+<p>它们恰好呈现 R<sub>e</sub>，且不留下剩余电抗。在上限处（R<sub>e</sub> = R）线圈为零，因此设计平滑过渡：低于上限时该选项不起任何作用。可选范围最高可达普通上限的十倍。对于翻转管形，同一选项会在每个端口增加一个串联<em>电容</em>，并把谐振器电容向更小值扩展。</p>
+<p>远超上限时，窄带公式被拉伸，通带纹波会增大。当通带损耗明显高于设定值时，摘要会给出警告。频带边缘保持精确。</p>
+
+<!-- ================================================================== -->
+<h2 id="tem">同轴谐振器</h2>
+<figure><img src="img/bandpass_coaxial.png" alt="同轴谐振器带通"><figcaption>一个 900&nbsp;MHz 的 4 阶同轴谐振器带通：相同的短路传输线（8&nbsp;Ω、45°）加加载电容，由串联电容耦合。</figcaption></figure>
+<p><b>同轴谐振器，电容耦合（Coaxial resonators, capacitive coupling）</b>电路将每个 L-C 谐振器替换为短路的 TEM 传输线，通常是陶瓷同轴谐振器，并由一个并联电容调谐到中心频率。所有传输线都相同，只有加载电容不同。你可以选择：</p>
+<ul>
+  <li><b>谐振器线 Z0（Resonator line Z0）</b>：传输线阻抗，带箭头和可用范围，与谐振器电感类似；</li>
+  <li><b>f0 处的线长（Line length at f0）</b>：中心频率处的电长度，以度为单位（5–85°）。传输线越短，需要的加载电容越大，并会把传输线的下一个谐振（寄生通带）推向更高频率；在 75° 时，一个 900&nbsp;MHz 滤波器会在 2.7&nbsp;GHz 附近出现寄生响应。</li>
+</ul>
+<p>在 f<sub>0</sub> 附近，带加载的短路传输线等效于一个并联谐振器，其电纳斜率为</p>
+<div class="eq"><i>b</i> = (cot θ + θ / sin<sup>2</sup>θ) / (2 <i>Z</i><sub>0</sub>), &nbsp;&nbsp;
+ω<sub>0</sub><i>C</i><sub>load</sub> = cot θ / <i>Z</i><sub>0</sub>（加上耦合修正）</div>
+<p>因此电容耦合设计方法可以原封不动地适用。仿真使用精确的传输线模型，所以寄生响应会被如实显示。</p>
+
+<!-- ================================================================== -->
+<h2 id="symmetric">准对称带通</h2>
+<figure><img src="img/bandpass_symmetric.png" alt="准对称带通"><figcaption>一个 3 阶准对称带通，80–120&nbsp;MHz：串联谐振器（电感相等）和两个并联倒相电容。在 ±40&nbsp;MHz 处两侧裙边分别为 −11.3 和 −13.4&nbsp;dB；常规设计大约为 −20 和 −8&nbsp;dB。</figcaption></figure>
+<p>常规的低通到带通变换保持<em>几何</em>对称：在线性频率轴上绘制时，上侧裙边比下侧弱得多，带宽越宽越明显。F.&nbsp;Carassa 指出，要获得良好的<em>算术</em>对称，无穷远处的传输零点数量大约应是直流处的三倍。</p>
+<p>准对称电路更接近这一比例：从常规的（串联元件在前）带通 S P S P …… 出发，把第一个以及之后每隔一个的并联谐振器 P 替换为两个并联电容之间的串联谐振器，这两个电容起阻抗倒相器的作用。每个倒相电容都在无穷远处增加一个零点。</p>
+<div class="tablewrap"><table>
+<tr><th>N</th><th>常规</th><th>准对称</th></tr>
+<tr><td>2</td><td>S P</td><td>S C S</td></tr>
+<tr><td>3</td><td>S P S</td><td>S C S C S</td></tr>
+<tr><td>4</td><td>S P S P</td><td>S C S C S P</td></tr>
+<tr><td>5</td><td>S P S P S</td><td>S C S C S P S</td></tr>
+</table></div>
+<p>该电路不存在精确的等纹波实现，因此 VektorFIL 分两步设计：先根据倒相器理论得到初始设计，再用最小二乘法调整电容，使其逼近所选响应的算术对称版本，频带边缘位于 f<sub>0</sub>&nbsp;±&nbsp;BW/2。最终通带纹波与目标值相差在百分之几 dB 以内；摘要会报告距中心一个带宽处的裙边值。该方法适用于 10–50&nbsp;% 带宽。</p>
+
+<!-- ================================================================== -->
+<h2 id="zigzag">锯齿形椭圆带通</h2>
+<figure><img src="img/bandpass_zigzag.png" alt="锯齿形椭圆带通"><figcaption>一个 4 阶锯齿形椭圆带通：只需四个电感，而完整变换需要五个，响应完全相同。</figcaption></figure>
+<p>Saal 和 Ulbrich 的最少电感椭圆带通以比其他任何带通结构都少的电感实现椭圆选择性。它无法通过逐元件变换低通原型得到；VektorFIL 采用<em>直接带通综合</em>来构建它：在带通频率域中构造带通传递函数，并搜索各种提取顺序，找出电感数量最少的实现。它仅适用于偶数阶。该电路会略微变换阻抗（摘要会显示输出电阻，例如输入 50&nbsp;Ω 时为 48.7&nbsp;Ω）。</p>
+
+<!-- ================================================================== -->
+<h2 id="bandstop">带阻</h2>
+<p>带阻滤波器使用完整变换：低通中的串联电感变成串联臂中的并联 L-C 谐振回路，并联电容变成对地的串联 L-C 陷波器。中心频率和带宽对应通带边缘（即阻带两侧的截止点）。支持椭圆带阻滤波器，其中阻带频率（Fs）为较低的阻带边缘。</p>
+
+<!-- ================================================================== -->
+<h2 id="single">单端接滤波器</h2>
+<figure><img src="img/singly_terminated.png" alt="单端接切比雪夫低通"><figcaption>一个 5 阶单端接切比雪夫低通：源电阻接在端口 1，端口 2 开路。</figcaption></figure>
+<p>单端接滤波器只在一端有源电阻；另一端开路（输出电压）或短路（输出电流）。具体是哪一种取决于电路：开路端连接并联电容，短路端连接串联电感。选择巴特沃斯、切比雪夫或椭圆（含其陷波），并勾选<b>单端接（Singly terminated）</b>；随后“并联元件在前”或“串联元件在前”决定远端的类型。</p>
+<p>阅读其绘图的方式与双端接滤波器不同：</p>
+<ul>
+  <li><b>S21</b> 是进入开路端的电压传递函数 V<sub>2</sub>/E（或流入短路端的电流）；对低通来说，它在直流处为 1（0&nbsp;dB）。</li>
+  <li>偶数阶切比雪夫滤波器在通带内会升高到 +纹波 dB：这是进入开路端的真实电压增益。</li>
+  <li><b>S11 处处为 0&nbsp;dB</b>：一个远端开路的无耗网络会反射全部功率。这就是为什么这类滤波器成对使用，作为输入阻抗呈阻性的双工器。</li>
+</ul>
+<p>这些数值与经典表格一致；例如 4 阶巴特沃斯从开路端看过去给出 1.5307、1.5772、1.0824、0.3827。</p>
+
+<!-- ================================================================== -->
+<h2 id="diplexer">双工器工具</h2>
+<figure><img src="img/diplexer.png" alt="双工器窗口"><figcaption>工具 → 双工器：一个 5 阶切比雪夫低通和高通在公共端口相连，交叉频率 100&nbsp;MHz，公共端口最差回波损耗 28.8&nbsp;dB。</figcaption></figure>
+<h3>使用方法</h3>
+<ol class="steps">
+  <li>设置阻抗 R0 和交叉频率。</li>
+  <li>为每个通道选择逼近方式（巴特沃斯、切比雪夫或椭圆）、阶数、纹波（切比雪夫和椭圆），以及椭圆通道的阻带衰减 Amin。摘要会列出每个椭圆通道的陷波频率。</li>
+  <li>查看结果：两个通道的原理图都从公共端口 (1) 画到低通端口 (2) 和高通端口 (3)；公共端口的 S11，低通和高通端口的 S22 和 S33，通过通道的 S21 和 S31，输出之间的隔离 S32，以及通带内最差的回波损耗。</li>
+  <li>使用<b>导出 S3P…（Export S3P…）</b>导出一个 3 端口 Touchstone 文件（端口 1 公共，端口 2 低通，端口 3 高通）。</li>
+</ol>
+<p>取消勾选<b>公共交叉频率（Common crossover）</b>，可以让每个通道拥有各自的 3&nbsp;dB 频率（例如留出保护带）。</p>
+<p>本工具采用的方法正是作者自 1993 年以来用于量产双工器的方法（参见<a href="#author">作者简介</a>）：两个单端接通道，低通侧通过一个串联电感、高通侧通过一个串联电容在公共端口处连接。</p>
+<h3>工作原理</h3>
+<p>每个通道都是一个单端接滤波器，由公共端口驱动，输出端接 R0 负载。其公共端口一侧始终是<b>串联元件：低通为串联电感，高通为串联电容</b>。在低通频带内，高通的串联电容呈现高阻抗，几乎不加载公共节点，反之亦然：电感和电容“选择”了信号的方向。</p>
+<p>一个输入端由电压驱动、输出端接 R0 的无耗滤波器，其输入电导随自身响应变化：</p>
+<div class="eq"><i>G</i>·<i>R</i><sub>0</sub> = |<i>V</i><sub>2</sub> / <i>E</i>|<sup>2</sup></div>
+<p>因此在通带内 G&nbsp;≈&nbsp;1/R0，在阻带内 G&nbsp;≈&nbsp;0。把两个通道并联，总的电导在处处都接近 1/R0。如果两个响应是<em>互补</em>的，</p>
+<div class="eq">|<i>H</i><sub>LP</sub>|<sup>2</sup> + |<i>H</i><sub>HP</sub>|<sup>2</sup> = 1 &nbsp;对所有频率成立，</div>
+<p>电导相加恰好为 1/R0，电纳相互抵消：公共端口实现完美匹配。阶数相同且 3&nbsp;dB 交叉点相同的巴特沃斯低通和高通滤波器是互补的，因此这种选择给出<b>精确</b>的双工器（摘要会说明这一点；S11 在数值精度范围内为零）。</p>
+<p>其他组合只能近似实现恒定电阻。重要的规则是<b>每个通道在交叉频率处都下降 3&nbsp;dB</b>，这样两者在该处各承担一半功率。因此本工具用每个通道的 3&nbsp;dB 频率来指定它。（如果把两个纹波边缘都放在交叉频率处，公共端口上的电导会接近两倍而过载，从而破坏匹配。）遵循这一规则，5 阶、0.1&nbsp;dB 的切比雪夫组合可达到约 29&nbsp;dB 的回波损耗。</p>
+<p><b>椭圆通道</b>在相同电感数量下，能在交叉频率附近提供陡峭得多的隔离：一对 7 阶、Amin&nbsp;=&nbsp;60&nbsp;dB 的通道，在仅超出交叉频率 20&nbsp;% 处就能将对侧频带抑制约 42&nbsp;dB，同时公共端口的回波损耗约为 29&nbsp;dB。每个椭圆通道都直接综合为单端接椭圆滤波器（其陷波由零点移位确定），并缩放使 3&nbsp;dB 点落在交叉频率上。偶数阶椭圆通道需要几秒钟计算。</p>
+<div class="note"><b>电纳校正器。</b>较早的双工器方法会在公共端口上跨接一个串联 L-C，以抵消交叉频率附近的剩余电纳。对于按此处设计、在交叉频率处 3&nbsp;dB 匹配的通道，对数千个校正器取值进行扫描后没有发现任何改善，因此本工具不添加校正器。</div>
+
+<!-- ================================================================== -->
+<h2 id="analysis">标记、史密斯圆图与时域</h2>
+<h3>读取数值</h3>
+<p>将鼠标移到响应图或群时延图上：一条虚线会跟随鼠标，圆点标出它与每条曲线的交点，该频率处的数值显示在虚线旁。在响应图上<b>单击</b>可放置标记（最多六个）：S21 曲线和 S11 曲线上各有一个带编号的三角形，频率、S21 和 S11 列在左下方的小表格中。再次单击标记可将其删除，或使用<b>视图（View）→ 清除标记（Clear markers）</b>。更改设计时标记会保持在原位，因此你可以观察某个数值的变化；落在绘图频率范围之外的标记会被移除。</p>
+<h3>史密斯圆图</h3>
+<figure><img src="img/smith_chart.png" alt="史密斯圆图"><figcaption>一个 5 阶电容耦合带通在史密斯圆图上的 S11：通带是围绕中心的紧凑环，阻带沿外缘分布。</figcaption></figure>
+<p>“史密斯圆图（Smith chart）”选项卡在反射系数平面上绘制 S11，并显示等电阻圆和等电抗弧（对滤波器阻抗归一化）。悬停可读取频率、|S11| 和输入阻抗 Z&nbsp;=&nbsp;Z<sub>0</sub>(1&nbsp;+&nbsp;Γ)/(1&nbsp;−&nbsp;Γ)；响应图上的悬停位置也会在圆图上标出。</p>
+<h3>时域</h3>
+<figure><img src="img/time_domain.png" alt="阶跃响应与冲激响应"><figcaption>一个 100&nbsp;MHz、5 阶、0.5&nbsp;dB 切比雪夫低通的阶跃响应和冲激响应：存在过冲和振铃，而贝塞尔滤波器可以避免这些。</figcaption></figure>
+<p>“时域（Time domain）”选项卡显示阶跃响应和冲激响应（冲激响应缩放到峰值为 1）。它们通过逆 FFT 由频率响应计算得到：S21 从直流一直采样到阻带深处，并被当作一个实、因果信号的频谱；阶跃响应是冲激响应的累积积分。比较同阶的切比雪夫和贝塞尔滤波器，就能看出为什么贝塞尔滤波器用于脉冲场合。</p>
+
+<!-- ================================================================== -->
+<h2 id="q">元件 Q</h2>
+<p>在 <b><span class="step">5</span> 元件（Components）</b>下，<b>电感 Q（Inductor Q）</b>和<b>电容 Q（Capacitor Q）</b>会为仿真加入损耗（在频率上 Q 为常数：每个电感串联电阻 ωL/Q，每个电容并联电导 ωC/Q）。设计本身保持无耗；响应则显示实际元件会带来的插入损耗以及频带边缘的圆滑。将字段留空即进行理想（无耗）仿真。</p>
+<p>经验法则：中心频带损耗随阶数增加而增大，随 Q 增大而减小；在带通滤波器中，它还与 f<sub>0</sub>/BW 成正比。因此窄带带通滤波器需要高 Q 谐振器。</p>
+<figure class="narrow"><img src="img/plot_range.png" alt="绘图范围对话框"><figcaption>视图 → 绘图范围：自动，或固定的范围和点数（S2P 导出也使用该设置）。</figcaption></figure>
+
+<!-- ================================================================== -->
+<h2 id="stdvalues">标准元件值</h2>
+<figure><img src="img/standard_values.png" alt="标准元件值"><figcaption>一个采用 5&nbsp;%（E24）标准值的 7 阶椭圆低通。理想响应为虚线；摘要报告标准值设计偏离理想响应的程度。</figcaption></figure>
+<p>在 <b><span class="step">5</span> 元件（Components）→ 取值（Values）</b>下选择 5&nbsp;%（E24）、2&nbsp;%（E48）或 1&nbsp;%（E96）。把每个元件都舍入到最近的标准值往往会破坏响应，尤其是通带纹波。VektorFIL 则自动执行手工设计中会做的事：</p>
+<ol>
+  <li>把已经最接近标准值的元件固定下来，保持不变；</li>
+  <li>重新调谐其余自由元件，使响应尽可能接近理想响应；</li>
+  <li>重复以上步骤，直到所有元件都取标准值；</li>
+  <li>最后尝试将每个元件向上或向下移动一个标准档位，并保留任何有改善的改动。</li>
+</ol>
+<p>如果直接舍入碰巧效果更好，就采用直接舍入。摘要会给出通带内相对理想响应的最大偏差，对椭圆滤波器还会说明阻带比 Amin 低多少。5&nbsp;% 下的典型结果：7 阶切比雪夫低通与理想响应相差 0.07&nbsp;dB 以内（直接舍入为 0.5&nbsp;dB）。</p>
+<div class="warn"><b>局限性。</b>窄带耦合滤波器在 5&nbsp;% 下很难贴合：它们的小耦合电容会落在标准档位之间，匹配可能需要几秒钟。实际元件的容差是另一个问题。</div>
+
+<!-- ================================================================== -->
+<h2 id="montecarlo">蒙特卡洛容差分析</h2>
+<figure><img src="img/monte_carlo.png" alt="蒙特卡洛选项卡"><figcaption>对一个采用 5&nbsp;% 电感和电容的 7 阶切比雪夫低通运行 500 次：阴影带表示所有运行中 S21 和 S11 的最低值与最高值。</figcaption></figure>
+<p>实际元件并不精确。“蒙特卡洛（Monte Carlo）”选项卡会用每个电感和电容的随机偏差多次构建设计，并显示响应散布的范围：</p>
+<ul>
+  <li><b>运行次数（Runs）</b>：随机版本的数量（200 次很快；几千次可得到更平滑的阴影带）。</li>
+  <li><b>L ±</b> 和 <b>C ±</b>：以百分比表示的容差。</li>
+  <li><b>均匀分布（Uniform）</b>：数值在容差范围内的任意位置等概率出现（一种偏悲观的观点）。<b>高斯分布（Gaussian）</b>：正态分布，以容差作为三倍标准差，更接近量产元件的实际散布。</li>
+</ul>
+<p>点击<b>运行（Run）</b>。图中显示标称 S21 和 S11，以及各频率处所有运行中最低值与最高值之间的阴影带；图上方的文字给出所有运行中最差的通带损耗和回波损耗。传输线谐振器保持其传输线不变，只有加载电容变化。仿真包含元件 Q。新的设计会清除结果，因为结果属于旧设计。</p>
+<p>一些典型结论：频带边缘移动最多；椭圆陷波会漂移，陷波深度也变化很大；窄带带通滤波器比低通滤波器需要严格得多的容差；一个 0.1&nbsp;dB 纹波的设计在装入 5&nbsp;% 元件后很容易表现为 1&nbsp;dB，这就是生产中需要调谐滤波器的原因。</p>
+
+<!-- ================================================================== -->
+<h2 id="coil">空芯线圈</h2>
+<figure class="narrow"><img src="img/coil.png" alt="空芯线圈计算器"><figcaption>工具 → 空芯线圈：当前设计中某个电感所需的匝数。</figcaption></figure>
+<p><b>工具（Tools）→ 空芯线圈（Air-core coil）</b>用于计算单层空芯电感。选择当前设计中的某个电感（或输入数值）、骨架直径、线规（AWG）和匝间间距（密绕，或以 mm 为单位的节距）。窗口会显示匝数、匝数取整后的电感量、绕线长度和导线长度。</p>
+<p>计算使用 Wheeler 1982 年的单层螺线管公式，</p>
+<div class="eq"><i>L</i> = μ<sub>0</sub> <i>N</i><sup>2</sup> <i>a</i> [ ln(1 + π<i>a</i>/<i>b</i>) + 1 / (2.3 + 1.6 <i>b</i>/<i>a</i> + 0.44 (<i>b</i>/<i>a</i>)<sup>2</sup>) ]</div>
+<p>其中 <i>a</i> 是到导线中心的线圈半径，<i>b</i> 是绕线长度；对任意长度的电流片模型，其精度约为 0.1&nbsp;%。引线、圆线修正以及线圈的自电容均未计入：绕得稍长一些，再通过拨开或压紧匝间来微调。</p>
+
+<!-- ================================================================== -->
+<h2 id="files">设计文件与报告</h2>
+<dl class="kv">
+  <dt>打开 / 保存（Open / Save）</dt><dd><b>文件（File）→ 保存设计（Save design）</b>（<kbd>Ctrl</kbd>+<kbd>S</kbd>）会把整个规格，连同阶数估算的输入、绘图范围、标记和蒙特卡洛设置写入一个 <code>.vfil</code> 文件；<b>文件（File）→ 打开设计（Open design）</b>（<kbd>Ctrl</kbd>+<kbd>O</kbd>）可将其读回。文件是纯 JSON，因此可以作为文本阅读或比较。标题栏会显示文件名。</dd>
+  <dt>上次的设计（Last design）</dt><dd>关闭 VektorFIL 时，程序会记住屏幕上的设计，并在下次启动时自动打开它。</dd>
+  <dt>报告（Report）</dt><dd><b>文件（File）→ 导出报告（PDF）（Export report (PDF)）</b>会把摘要、响应图、原理图和元件列表写入 PDF，可直接归档或发送。</dd>
+  <dt>图片（Picture）</dt><dd><b>文件（File）→ 保存图片（PNG）（Save picture (PNG)）</b>会按屏幕上的样子保存绘图和原理图。</dd>
+</dl>
+
+<!-- ================================================================== -->
+<h2 id="export">导出：S2P、S3P、SPICE</h2>
+<dl class="kv">
+  <dt>S2P</dt><dd><b>文件（File）→ 导出 S2P（Export S2P）</b>会在绘图范围（<b>视图（View）→ 绘图范围（Plot range）</b>）内写入一个 2 端口 Touchstone 文件，格式为 dB/角度，参考阻抗由对话框询问（默认为滤波器自身的阻抗）。文件包含裸滤波器的 S11、S21、S12 和 S22，并计入元件 Q 损耗。起始频率为 0 时会写成 1&nbsp;Hz。启用自动范围时，“起始（Start）”和“终止（Stop）”会显示当前使用的范围；输入自己的数值会关闭自动范围。</dd>
+  <dt>S3P</dt><dd>双工器窗口导出一个 3 端口 Touchstone 文件：端口 1 公共，端口 2 低通，端口 3 高通。</dd>
+  <dt>SPICE</dt><dd><b>文件（File）→ 导出 SPICE 网表（Export SPICE netlist）</b>会写入一个 <code>.cir</code> 文件，包含交流源、源电阻、所有按原理图命名的元件以及负载。单端接输出用 1&nbsp;TΩ（开路）或 1&nbsp;µΩ（短路）表示。</dd>
+  <dt>元件列表（Element list）</dt><dd><b>文件（File）→ 复制元件值（Copy element values）</b>会把元件列表复制到剪贴板。</dd>
+</dl>
+
+<!-- ================================================================== -->
+<h2 id="limits">限制与提示信息</h2>
+<dl class="kv">
+  <dt>阶数（Order）</dt><dd>最高 25 阶（贝塞尔最高 15 阶）。高阶需要几秒钟。</dd>
+  <dt>“在阶数 N 下不可实现”（Not realizable at order N）</dt><dd>该规格无法用梯形网络实现：元件值会变为负值。典型原因：阶数非常高且 Amin 很大的椭圆滤波器，其零点会挤在通带边缘附近。请降低阶数或 Amin。</dd>
+  <dt>“元件值不切实际”（Unrealistic element values）</dt><dd>某个元件的电抗比端接阻抗大 10,000 倍以上，或小 10,000 倍以上。该设计在数学上有效，但很可能不实用。</dd>
+  <dt>“谐振器取值已限制在可用范围内”（Resonator value limited to the usable range）</dt><dd>输入的谐振器取值超出其范围，已被拉到最近的一端。</dd>
+  <dt>“耦合类型在约 30&nbsp;% 带宽以下才准确”（Coupled types are accurate below about 30&nbsp;% bandwidth）</dt><dd>对于更宽的频带，请使用并联或串联元件在前的电路（完整变换）或准对称电路。</dd>
+  <dt>锯齿形需要偶数阶（Zig-zag needs an even order）</dt><dd>最少电感椭圆带通仅存在偶数阶实现。</dd>
+</dl>
+
+<!-- ================================================================== -->
+<h2 id="th-functions">理论：传递函数</h2>
+<p>源电阻与负载之间的无耗滤波器可以用复频率 <i>s</i> 的三个实多项式描述：</p>
+<div class="eq">S<sub>21</sub>(<i>s</i>) = <i>P</i>(<i>s</i>) / <i>E</i>(<i>s</i>), &nbsp;&nbsp; S<sub>11</sub>(<i>s</i>) = <i>F</i>(<i>s</i>) / <i>E</i>(<i>s</i>)</div>
+<ul>
+  <li><b>P</b> 的零点是<em>传输零点</em>（信号无法通过的位置：直流、无穷远，或椭圆滤波器的陷波频率）；</li>
+  <li><b>F</b> 的零点是<em>反射零点</em>（完美匹配，位于通带内）；</li>
+  <li><b>E</b> 的所有零点都在左半平面（它是赫尔维茨多项式）。</li>
+</ul>
+<p>由于滤波器无耗，功率守恒，由此得到 Feldtkeller 方程</p>
+<div class="eq"><i>E</i>(<i>s</i>)<i>E</i>(−<i>s</i>) = <i>F</i>(<i>s</i>)<i>F</i>(−<i>s</i>) + <i>P</i>(<i>s</i>)<i>P</i>(−<i>s</i>), &nbsp;&nbsp; 即 |S<sub>11</sub>|<sup>2</sup> + |S<sub>21</sub>|<sup>2</sup> = 1（在 jω 轴上）</div>
+<p>比值 <i>K</i> = <i>F</i>/<i>P</i> 是<em>特征函数</em>；损耗为 <i>A</i>(ω) = 10&nbsp;log<sub>10</sub>(1 + |<i>K</i>(jω)|<sup>2</sup>)&nbsp;dB。设计滤波器意味着先选择 <i>K</i>（即<a href="#th-approx">逼近</a>），再找出具有该传递函数的电路（即<a href="#th-synthesis">综合</a>）。</p>
+
+<!-- ================================================================== -->
+<h2 id="th-approx">理论：逼近</h2>
+<p>所有逼近方式首先都设计为归一化低通原型：端接 1&nbsp;Ω，通带边缘在 1&nbsp;rad/s。</p>
+<dl class="kv">
+  <dt>巴特沃斯（Butterworth）</dt><dd><i>K</i> = ε ω<sup>N</sup>：直流处最大平坦。</dd>
+  <dt>切比雪夫（Chebyshev）</dt><dd><i>K</i> = ε <i>T</i><sub>N</sub>(ω)，其中 <i>T</i><sub>N</sub> 是切比雪夫多项式，ε<sup>2</sup> = 10<sup>ripple/10</sup> − 1：误差均匀分布在通带内。</dd>
+  <dt>贝塞尔（Bessel）</dt><dd><i>E</i>(<i>s</i>) 是反向贝塞尔多项式：群时延最大平坦。</dd>
+  <dt>椭圆（Elliptic）</dt><dd>通带内等纹波，阻带内等极小值。零点位置由雅可比椭圆函数确定；偶数阶按 B/C 型处理（参见<a href="#types">上文</a>）。</dd>
+</dl>
+<p>单一的递推公式涵盖了任意零点位置的等纹波通带（R.&nbsp;J.&nbsp;Cameron 的广义切比雪夫函数）：对每个零点 ω<sub>n</sub>，令 <i>x<sub>n</sub></i> = (ω − 1/ω<sub>n</sub>)/(1 − ω/ω<sub>n</sub>)，则</p>
+<div class="eq"><i>C</i><sub>N</sub>(ω) = cosh( Σ<sub>n</sub> arccosh <i>x<sub>n</sub></i> )</div>
+<p>所有零点都在无穷远时得到普通切比雪夫滤波器；采用椭圆零点位置时得到椭圆滤波器；其他任何零点位置则得到其他任何等纹波滤波器。</p>
+<p>对于零点在直流和无穷远之间任意分配（即<a href="#symmetric">准对称</a>情形）的带通函数，VektorFIL 在变量 <i>x</i>&nbsp;=&nbsp;ω<sup>2</sup> 下工作，并通过 Remez 交换算法以加权最佳逼近求出反射零点多项式；当直流和无穷远处的零点数量相等时，它精确再现普通带通。</p>
+
+<!-- ================================================================== -->
+<h2 id="th-placer">理论：传输零点的配置</h2>
+<p>对于单一阻带边缘和单一衰减要求，椭圆滤波器是最优的。实际规格常常是阶梯式的（例如从截止频率的 1.25 倍到 2 倍要求 40&nbsp;dB，更高处要求 70&nbsp;dB）。S/FILSYN 程序用零点配置优化器解决这一问题，VektorFIL 的引擎也包含同样的思想：</p>
+<ul>
+  <li><em>裕量</em>是衰减减去要求值，在零点之间的每个局部极小值处以及要求的每个拐角处求值；</li>
+  <li>移动零点，直到最小裕量尽可能大；在最优解处，所有起作用约束的裕量都相等（这是一个极小极大解，通过交换迭代找到）；</li>
+  <li>如果无法满足要求，就提高阶数。</li>
+</ul>
+<p>对于单一边缘，这会精确再现经典椭圆滤波器；对于阶梯式要求，它常常能节省一到两阶。这正是<b>阶梯模板（Stepped mask）</b>所使用的方法（参见<a href="#mask">阶梯阻带模板</a>）。</p>
+
+<!-- ================================================================== -->
+<h2 id="th-synthesis">理论：梯形网络综合</h2>
+<p>由 <i>E</i> 和 <i>F</i> 可得滤波器在远端端接时的输入阻抗：</p>
+<div class="eq"><i>Z</i><sub>in</sub>(<i>s</i>) = (<i>E</i> + <i>F</i>) / (<i>E</i> − <i>F</i>) &nbsp;（对源电阻归一化）</div>
+<p>每次去除一个传输零点，即可从该阻抗中提取出梯形网络（达林顿综合）：</p>
+<dl class="kv">
+  <dt>无穷远处的零点</dt><dd>完全去除 <i>Z</i> 或 <i>Y</i> 在无穷远处的极点：一个串联电感或并联电容。</dd>
+  <dt>直流处的零点</dt><dd>完全去除直流极点：一个串联电容或并联电感。</dd>
+  <dt>有限频率 ω<sub>k</sub> 处的零点</dt><dd><em>零点移位</em>：只去除无穷远（或直流）极点的一部分，使剩余部分在 jω<sub>k</sub> 处为零；其倒数随后在 jω<sub>k</sub> 处有一个极点，将该极点作为谐振器去除（串联臂中的并联谐振回路，或对地的串联陷波器）。</dd>
+</dl>
+<p>最后剩下的必须是一个电阻：即负载。不同的去除顺序会得到不同但等价的电路；VektorFIL 会尝试这些顺序，丢弃含有负值元件的电路，并保留首选者（先看电感或电容数量最少，再看元件值最均匀）。对于单端接滤波器，输入导抗改为 <i>E</i>(<i>s</i>) 的偶部与奇部之比，并按连分式展开。</p>
+
+<!-- ================================================================== -->
+<h2 id="th-band">理论：从低通到带通</h2>
+<p>经典变换将下式代入低通原型：</p>
+<div class="eq"><i>p</i> = (<i>s</i><sup>2</sup> + ω<sub>0</sub><sup>2</sup>) / (<i>s</i> <i>B</i>) &nbsp;（带通），
+&nbsp;&nbsp; <i>p</i> = <i>s B</i> / (<i>s</i><sup>2</sup> + ω<sub>0</sub><sup>2</sup>) &nbsp;（带阻）</div>
+<p>逐元件作用时，它把电感和电容变成谐振器（即完整变换）；椭圆原型的谐振回路精确地拆分为成对的谐振器。如果改为作用于多项式，则直接得到带通传递函数，<em>直接带通综合</em>可从中提取逐元件变换无法得到的梯形网络，例如锯齿形滤波器。几何变换使频带在对数轴上对称，这也是为什么它的裙边在线性轴上看起来不对称。</p>
+
+<!-- ================================================================== -->
+<h2 id="th-coupled">理论：耦合谐振器</h2>
+<p>窄带带通可以用其谐振器以及谐振器之间的耦合来描述。由低通原型值 g<sub>0</sub> … g<sub>N+1</sub> 和相对带宽 <i>w</i> = BW/f<sub>0</sub>：</p>
+<div class="eq"><i>Q</i><sub>e1</sub> = g<sub>0</sub>g<sub>1</sub>/<i>w</i>, &nbsp;
+<i>Q</i><sub>eN</sub> = g<sub>N</sub>g<sub>N+1</sub>/<i>w</i>, &nbsp;
+<i>k</i><sub>i,i+1</sub> = <i>w</i> / √(g<sub>i</sub>g<sub>i+1</sub>)</div>
+<p>外部 Q 值表示端部谐振器受到端接负载的强弱；耦合系数 <i>k</i> 表示相邻谐振器之间的相互作用强弱。耦合元件（两个并联谐振器之间的串联电容、两个串联谐振器之间的并联电容）相当于一个阻抗或导纳<em>倒相器</em>，并在两侧各带一个负元件；这些负元件被吸收到相邻谐振器中，这就是为什么它们的调谐电容不同，尽管电感相等。端部耦合把端接转换为所需的加载。这些关系只在中心频率处严格成立，因此需要<a href="#coupled">边缘修正</a>。</p>
+
+<!-- ================================================================== -->
+<h2 id="th-precision">理论：数值精度</h2>
+<p>综合过程在每一步都要相减两个几乎相等的多项式，每次都会损失数字。因此 VektorFIL 以 50 位有效数字计算逼近和综合，高阶时更多（60 + 3·N）；最初的 S/FILSYN 程序出于同样的原因使用 128 位运算。低于工作精度一半的系数被视为舍入残差。每个完成的设计都会用普通双精度仿真电路，并与导出它的传递函数对比，以进行校验。</p>
+
+<!-- ================================================================== -->
+<h2 id="glossary">术语表</h2>
+<dl class="kv">
+  <dt>Amin</dt><dd>椭圆滤波器的最小阻带衰减。</dd>
+  <dt>边缘衰减（Edge attenuation）</dt><dd>截止频率处的衰减（常记为 A<sub>a</sub>），即截止频率的定义方式。</dd>
+  <dt>位号（Designator）</dt><dd>原理图和列表中的元件名称：L1、C3、TL2。</dd>
+  <dt>E24 / E48 / E96</dt><dd>每十倍频程分别有 24、48、96 个值的标准值系列（对应 5、2、1&nbsp;% 容差）。</dd>
+  <dt>g 值（g-values）</dt><dd>归一化低通原型（1&nbsp;Ω、1&nbsp;rad/s）的元件值，供内部使用。</dd>
+  <dt>倒相器（Inverter）</dt><dd>一种把阻抗变换为其倒数（带缩放）的网络；此处用单个电容实现，其负的相邻元件被吸收到谐振器中。</dd>
+  <dt>回波损耗（Return loss）</dt><dd>−20&nbsp;log|S11|；数值越高表示匹配越好。</dd>
+  <dt>单端接（Singly terminated）</dt><dd>只有一端带电阻性端接的滤波器。</dd>
+  <dt>传输零点（Transmission zero）</dt><dd>S21 = 0 的频率（一个陷波，或直流/无穷远）。</dd>
+  <dt>零点移位（Zero shifting）</dt><dd>部分去除一个极点，使剩余导抗在选定频率处为零。</dd>
+</dl>
+
+<!-- ================================================================== -->
+<h2 id="refs">参考文献</h2>
+<ul>
+  <li>G. L. Matthaei, L. Young, E. M. T. Jones, <i>Microwave Filters, Impedance-Matching Networks, and Coupling
+      Structures</i>, Artech House, 1980.</li>
+  <li>A. I. Zverev, <i>Handbook of Filter Synthesis</i>, Wiley, 1967.</li>
+  <li>G. Szentirmai, S/FILSYN user manuals and application notes (public domain); in particular the ladder synthesis
+      procedure, the zero-placement optimiser and application note 1, "Diplexer and multiplexer design".</li>
+  <li>R. Saal, E. Ulbrich, "On the design of filters by synthesis", <i>IRE Trans. Circuit Theory</i>, CT-5, 1958.</li>
+  <li>R. J. Cameron, "General coupling matrix synthesis methods for Chebyshev filtering functions", <i>IEEE Trans.
+      MTT</i>, 1999.</li>
+  <li>F. Carassa, "Band-pass filters having quasi-symmetrical attenuation and group-delay characteristics",
+      <i>Alta Frequenza</i>, 1961.</li>
+  <li>S. B. Cohn, "Direct-coupled-resonator filters", <i>Proc. IRE</i>, 1957.</li>
+  <li>H. J. Blinchikoff, A. I. Zverev, <i>Filtering in the Time and Frequency Domains</i>, Wiley, 1976.</li>
+  <li>A. B. Williams, F. J. Taylor, <i>Electronic Filter Design Handbook</i>, McGraw-Hill.</li>
+  <li>H. A. Wheeler, "Inductance formulas for circular and square coils", <i>Proc. IEEE</i>, vol. 70, 1982
+      (air-core coils).</li>
+</ul>
+<p>VektorFIL 依据这些已发表的文献编写；它不包含来自其他程序的任何代码或数据。S/FILSYN 手册中的算例在回归测试中作为参考结果。</p>
+
+<!-- ================================================================== -->
+<h2 id="author">作者简介</h2>
+<p><b>Pieter Ibelings</b> 于 1993 年在 VAX 小型机上设计了他的第一个双工器滤波器，输出为纯 ASCII 文本。他把两个半部都设计成单端接椭圆滤波器，然后组合成双工器，这正是本程序的<a href="#diplexer">双工器工具</a>所采用的方法。在随后的 30 年里，他的双工器滤波器被用于有线电视放大器和光纤节点。每个放大器和光纤节点都装有 2 到 6 个这样的滤波器，它们被做成可替换的插入式模块来设定频率分割；这些滤波器以数千万只的数量商业化生产。</p>
+<p>早期设计使用铁粉芯；随着工作频率提高，电感转向酚醛芯和空芯。</p>
+<p>在 Anthropic 的 AI 助手 Claude 的帮助下，他从零开始创建了 VektorFIL：这是一个根据<a href="#refs">参考文献</a>中列出的已发表滤波器综合理论编写的新程序，把真正的网络综合与直观、交互的工作方式结合起来。它不包含来自任何其他程序的代码或数据。</p>
+
+<footer>VektorFIL 由 Pieter Ibelings 开发。版权所有 © 2026 Pieter Ibelings；依据 GNU 通用公共许可证第 3 版作为自由软件发布。截图通过 <code>python docs/make_screenshots.py</code> 重新生成。简体中文翻译：<b>akako</b>（DeepSeek 协助）。</footer>
+</main>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('themeBtn');
+  var root = document.documentElement;
+  try { var saved = localStorage.getItem('vektorfil-theme'); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+  btn.addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('vektorfil-theme', next); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>

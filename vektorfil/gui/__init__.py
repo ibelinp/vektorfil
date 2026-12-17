@@ -9,3 +9,7 @@
     report           File -> Export report (PDF)
     plotstyle        shared plot colours and styling
 """
+# pyqtgraph chooses a Qt binding the first time it is imported.  Import PySide6 here
+# first, so the GUI always uses the binding VektorFIL is written for (even on machines
+# where PyQt is installed as well).
+import PySide6.QtCore  # noqa: F401

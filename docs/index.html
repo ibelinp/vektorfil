@@ -36,6 +36,9 @@ nav.toc { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 28
   border-right: 1px solid var(--rule); font-size: 14px; }
 nav.toc .brand { font-weight: 700; font-size: 19px; letter-spacing: .2px; margin-bottom: 2px; }
 nav.toc .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+.lang-switch { display: inline-block; margin: 0 0 14px; font-size: 13px; color: var(--accent); text-decoration: none;
+  border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; }
+.lang-switch:hover { background: var(--accent-soft); }
 nav.toc ol { list-style: none; padding: 0; margin: 0; counter-reset: s; }
 nav.toc li { margin: 2px 0; }
 nav.toc a { color: var(--text); text-decoration: none; display: block; padding: 3px 8px; border-radius: 6px; }
@@ -96,6 +99,7 @@ footer { margin-top: 70px; color: var(--muted); font-size: 14px; border-top: 1px
 <nav class="toc" aria-label="Contents">
   <div class="brand">VektorFIL</div>
   <div class="sub">User guide &amp; theory</div>
+  <a class="lang-switch" href="index.zh-CN.html" hreflang="zh-CN" lang="zh-CN">简体中文</a>
   <ol>
     <li class="grp">Getting started</li>
     <li><a href="#intro">What VektorFIL is</a></li>
@@ -205,6 +209,9 @@ opens from <b>Tools → Diplexer…</b>, or on its own with
 <p>The program depends on <code>numpy</code>, <code>scipy</code>, <code>mpmath</code> (high-precision arithmetic),
 <code>PySide6</code> (the Qt user interface) and <code>pyqtgraph</code> (plots). The regression tests run with
 <code>python -m pytest tests</code>; <code>python -m vektorfil --selftest</code> runs a quick check without a window.</p>
+<p>The interface starts in the language of the operating system (English or Simplified Chinese) and can be
+switched at any time from the <b>Language</b> menu; the choice is remembered. For a single run, pick a language
+explicitly, e.g. <code>python -m vektorfil --lang zh_CN</code>, or set <code>VEKTORFIL_LANGUAGE</code>.</p>
 <h3>The Help menu</h3>
 <p><b>Help</b> opens this guide (<kbd>F1</kbd>), the GitHub page, the folder with the error log, the licence texts
 and the About box with the version number.</p>

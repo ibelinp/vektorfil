@@ -15,6 +15,8 @@ import json
 import math
 from pathlib import Path
 
+from PySide6.QtCore import QCoreApplication
+
 from vektorfil import __version__
 from vektorfil.filters.design import FilterSpec
 
@@ -49,5 +51,5 @@ def load(path) -> tuple[FilterSpec, dict]:
     """Read a design file: (spec, view)."""
     doc = json.loads(Path(path).read_text(encoding="utf-8"))
     if doc.get("format") != FORMAT:
-        raise ValueError("not a VektorFIL design file")
+        raise ValueError(QCoreApplication.translate("Project", "not a VektorFIL design file"))
     return spec_from_dict(doc.get("spec", {})), doc.get("view", {})

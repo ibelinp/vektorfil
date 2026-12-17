@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 
 import mpmath as mp
 import numpy as np
+from PySide6.QtCore import QCoreApplication
 from scipy.optimize import fsolve, minimize
 
 from . import approx
@@ -362,7 +363,7 @@ def place(order=None, ripple_db=0.1, mask=None, n_inf=1, shape="cheby", zs=None,
     start_zeros: warm start (movable zeros; type-B domain for zs='C'), e.g. from a previous run.
     """
     if mask is None:
-        raise ValueError("a stopband mask is required")
+        raise ValueError(QCoreApplication.translate("Placer", "a stopband mask is required"))
     zs = (zs or "A").upper()
     if zs in ("B", "C") and n_inf < 2:
         n_inf = 2
@@ -404,7 +405,7 @@ def place(order=None, ripple_db=0.1, mask=None, n_inf=1, shape="cheby", zs=None,
     if order is not None:
         res = run(order)
         if res is None:
-            raise ValueError("order incompatible with n_inf / fixed zeros")
+            raise ValueError(QCoreApplication.translate("Placer", "order incompatible with n_inf / fixed zeros"))
         return res
     n = n_inf + 2 * len(fixed)
     while n <= max_order:
@@ -412,7 +413,7 @@ def place(order=None, ripple_db=0.1, mask=None, n_inf=1, shape="cheby", zs=None,
         if res is not None and res.margin_db >= 0:
             return res
         n += 1
-    raise ValueError("mask not met up to max_order")
+    raise ValueError(QCoreApplication.translate("Placer", "mask not met up to max_order"))
 
 
 def _annotate(pts, mask, zeros, n_inf, ripple_db, shape, order, a2):

@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import math
 
+from PySide6.QtCore import QCoreApplication
+
 from .ladder import Branch
 from .network import Ladder
 
@@ -117,8 +119,9 @@ def design_coupled(kind, g, f0, bw, r_s, r_l, resonator=None, title="", theta_de
             if ge * R > 1:
                 lim = resonator_limit(kind, g, f0, bw, r_s, r_l, theta_deg)
                 what = {"top_c": "L", "top_l": "C", "top_c_tem": "line Z0"}[kind]
-                raise CouplingError(
-                    f"resonator {what} outside the limit ({'<=' if kind == 'top_l' else '>='} {lim:.4g})")
+                raise CouplingError(QCoreApplication.translate(
+                    "Coupled", "resonator {what} outside the limit ({comparison} {limit:.4g})").format(
+                    what=what, comparison="<=" if kind == "top_l" else ">=", limit=lim))
             X = math.sqrt(R / ge - R * R)
             X = -X if capc else X                 # capacitor or inductor
             ends.append(X)
@@ -141,17 +144,20 @@ def design_coupled(kind, g, f0, bw, r_s, r_l, resonator=None, title="", theta_de
             if tem:                              # w0 C - cot(theta)/Z0 = bphys
                 C = (bphys[i] + cot / z0) / w0
                 if C <= 0:
-                    raise CouplingError("negative loading capacitor: use a higher line impedance")
+                    raise CouplingError(QCoreApplication.translate(
+                        "Coupled", "negative loading capacitor: use a higher line impedance"))
                 out.append(Branch("shunt", "TEM", C=C, z0=z0, theta=theta_deg, f_ref=f0))
             elif kind == "top_c":                # w0 C - 1/(w0 Lr) = bphys
                 C = (bphys[i] + 1 / (w0 * Lr)) / w0
                 if C <= 0:
-                    raise CouplingError("negative resonator capacitor: use a larger inductor")
+                    raise CouplingError(QCoreApplication.translate(
+                        "Coupled", "negative resonator capacitor: use a larger inductor"))
                 out.append(Branch("shunt", "LC_par", L=Lr, C=C))
             else:                                # w0 Cr - 1/(w0 L) = bphys
                 inv = w0 * (w0 * Cr - bphys[i])
                 if inv <= 0:
-                    raise CouplingError("negative resonator inductor: use a smaller capacitor")
+                    raise CouplingError(QCoreApplication.translate(
+                        "Coupled", "negative resonator inductor: use a smaller capacitor"))
                 out.append(Branch("shunt", "LC_par", L=1 / inv, C=Cr))
             if i < n - 1:
                 out.append(coupling(series[i]))
@@ -168,7 +174,8 @@ def design_coupled(kind, g, f0, bw, r_s, r_l, resonator=None, title="", theta_de
             if re > R:
                 if not end_coils:
                     lim = resonator_limit(kind, g, f0, bw, r_s, r_l)
-                    raise CouplingError(f"resonator L outside the limit (<= {lim:.4g})")
+                    raise CouplingError(QCoreApplication.translate(
+                        "Coupled", "resonator L outside the limit (<= {limit:.4g})").format(limit=lim))
                 # a shunt capacitor alone can only step R down; to step it up to re, put a
                 # series inductor Xs in front of it: R + jXs, then shunt jB.  With
                 # Xs = sqrt(R (re - R)) and B = Xs / (R re) the result is exactly re (no
@@ -197,7 +204,8 @@ def design_coupled(kind, g, f0, bw, r_s, r_l, resonator=None, title="", theta_de
             # w0 Lr - 1/(w0 C) = xphys
             d = w0 * Lr - xphys[i]
             if d <= 0:
-                raise CouplingError("negative resonator capacitor: use a smaller inductor")
+                raise CouplingError(QCoreApplication.translate(
+                    "Coupled", "negative resonator capacitor: use a smaller inductor"))
             out.append(Branch("series", "LC_ser", L=Lr, C=1 / (w0 * d)))
             if i < n - 1:
                 out.append(Branch("shunt", "C", C=shunts[i] / w0))

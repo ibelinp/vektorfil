@@ -61,9 +61,10 @@ def pyinstaller():
     """The program folder (Linux) or VektorFIL.app (macOS) in BUILD."""
     work = BUILD / "pyi-work"
     work.mkdir(parents=True, exist_ok=True)
-    data = [(ROOT / "docs" / "index.html", "docs"), (ROOT / "docs" / "img", "docs/img"),
-            (ROOT / "assets", "assets"), (ROOT / "LICENSE", "."),
-            (ROOT / "THIRD_PARTY_LICENSES.txt", ".")]
+    data = [(ROOT / "docs" / "index.html", "docs"), (ROOT / "docs" / "index.zh-CN.html", "docs"),
+            (ROOT / "docs" / "img", "docs/img"), (ROOT / "assets", "assets"),
+            (ROOT / "vektorfil" / "translations", "vektorfil/translations"),
+            (ROOT / "LICENSE", "."), (ROOT / "THIRD_PARTY_LICENSES.txt", ".")]
     cmd = [PY, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "VektorFIL",
            "--distpath", BUILD, "--workpath", work, "--specpath", work,
            "--collect-submodules", "pyqtgraph", "--collect-data", "pyqtgraph"]

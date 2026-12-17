@@ -17,6 +17,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from PySide6.QtCore import QCoreApplication
+
 MU0 = 4e-7 * math.pi
 
 
@@ -50,10 +52,11 @@ def design_coil(l_target: float, form_diameter: float, wire_diameter: float,
     l_target.  pitch: turn spacing; None or 0 = close-wound (pitch = wire diameter).
     Lengths in metres."""
     if l_target <= 0 or form_diameter <= 0 or wire_diameter <= 0:
-        raise ValueError("inductance, form and wire diameter must be positive")
+        raise ValueError(QCoreApplication.translate(
+            "Coil", "inductance, form and wire diameter must be positive"))
     p = pitch if pitch and pitch > 0 else wire_diameter
     if p < wire_diameter:
-        raise ValueError("the pitch is smaller than the wire diameter")
+        raise ValueError(QCoreApplication.translate("Coil", "the pitch is smaller than the wire diameter"))
     d = form_diameter + wire_diameter
     a = d / 2
 
@@ -64,7 +67,7 @@ def design_coil(l_target: float, form_diameter: float, wire_diameter: float,
     while l_of(hi) < l_target:            # inductance grows monotonically with the turns
         hi *= 2
         if hi > 1e6:
-            raise ValueError("needs more than a million turns")
+            raise ValueError(QCoreApplication.translate("Coil", "needs more than a million turns"))
     for _ in range(100):
         mid = math.sqrt(lo * hi)
         lo, hi = (mid, hi) if l_of(mid) < l_target else (lo, mid)

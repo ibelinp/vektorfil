@@ -59,6 +59,36 @@ python -m venv .venv
 .venv/Scripts/python -m vektorfil --selftest            # quick check without a window
 ```
 
+## Languages
+
+The interface is internationalised with Qt translation catalogues. It starts in the
+language of the operating system, so a Simplified Chinese system gets the Chinese
+interface automatically. The language can be changed at any time from the **Language**
+menu in the main and diplexer windows (English, 简体中文, or Follow system); the choice is
+saved for the next start. The complete user guide is translated as well
+([English](docs/index.html) / [简体中文](docs/index.zh-CN.html)) and **Help -> User guide**
+opens the edition matching the interface language.
+
+For scripts and shortcuts the language can also be forced for one run:
+
+```bash
+python -m vektorfil --lang zh_CN
+python -m vektorfil --lang en
+VEKTORFIL_LANGUAGE=zh_CN python -m vektorfil     # PowerShell: $env:VEKTORFIL_LANGUAGE = "zh_CN"
+```
+
+The command line option wins over the environment variable, which wins over the saved
+menu choice; without any of them the system locale is used. Unsupported languages fall
+back to English.
+
+The translation sources and compiled catalogues live in `vektorfil/translations/`
+(`vektorfil_zh_CN.ts` / `.qm`). The plot right-click menus come from pyqtgraph and have
+their own Chinese catalogue there (`pyqtgraph_zh_CN.ts` / `.qm`); both are loaded together.
+After changing interface text, refresh the catalogues with
+`python tools/update_translations.py` and translate the new entries; the `.qm` files are
+compiled as part of the same command. Qt Linguist or any text editor can be used. See
+[docs/i18n.md](docs/i18n.md) for the architecture and for adding another language.
+
 ## Making a release
 
 1. **Version**: set `__version__` in `vektorfil/__init__.py` (e.g. `1.2.0`), run the tests,
@@ -149,13 +179,17 @@ vektorfil/
     coil_dialog.py       Tools -> Air-core coil
     report.py            File -> Export report (PDF)
     plotstyle.py         shared plot colours and styling
+    widgets.py           small shared widgets (combo boxes with language-independent values)
+  i18n.py                runtime language selection and Qt translator loading
+  translations/          Qt translation catalogues (vektorfil_zh_CN.*, pyqtgraph_zh_CN.*)
   app_paths.py           where logs (AppData) and bundled resources live
 tests/                   pytest regression tests (closed-form values, published
                          S/FILSYN examples, simulated responses)
 examples/                small scripts (plots)
 tools/                   release tooling: build_windows.py (Windows installer and zip),
                          build_unix.py (macOS app / Linux archive), requirements-build.txt
-                         (pinned versions), collect_licenses.py, make_icon.py
+                         (pinned versions), collect_licenses.py, make_icon.py,
+                         update_translations.py (refresh and compile the Qt catalogues)
 .github/workflows/       build.yml: tests on three systems, macOS and Linux release builds
 installer/               Inno Setup script for the Windows installer
 assets/                  program icon
@@ -201,6 +235,20 @@ it was built from; the tests do the same.
 
 VektorFIL is provided as-is.  Issues, feature requests and pull requests are not accepted.
 You are welcome to fork it and change it in any way the GPLv3 allows.
+
+### Translation contributions
+
+Translation improvements and new languages are welcome contributions. The English strings
+remain the source in the code; translations are kept as Qt catalogues in
+`vektorfil/translations/`. The following translations are included in this repository:
+
+* **简体中文 (`zh_CN`)** — interface, plot context menus and user guide. Translated by **akako**, with assistance from DeepSeek.
+
+To improve a translation or add a language, follow the workflow in
+[docs/i18n.md](docs/i18n.md): edit the `.ts` catalogue, run
+`python tools/update_translations.py`, and include both the `.ts` and compiled `.qm` files.
+When you share a translation, add your name (or the translator's name) and the language to
+the list above so the contribution is credited.
 
 ## License
 

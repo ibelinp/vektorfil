@@ -1,6 +1,6 @@
 # Tests on Windows, macOS and Linux, and the macOS and Linux release builds.
 #
-#   push to main      run the tests, build both, keep the files as workflow artifacts
+#   push to main or i18n_zh_cn run the tests, build both, keep the files as workflow artifacts
 #   release published build both and attach them to that release
 #   manual run        Actions tab -> Build -> Run workflow; with a release tag (e.g. v1.1.0)
 #                     the files are also attached to that existing release
@@ -10,7 +10,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, i18n_zh_cn]
   release:
     types: [published]
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-14, windows-latest]
+        os: [ubuntu-22.04, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -53,6 +53,8 @@ jobs:
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 \
             libdbus-1-3 libxcb-cursor0
       - run: python -m pip install -r tools/requirements-build.txt
+      - name: Compile translations
+        run: python tools/update_translations.py
       - run: python -m pytest tests -q
 
   build:
@@ -63,7 +65,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14          # Apple silicon
+          - os: macos-15          # Apple silicon
             name: macos-arm64
           - os: ubuntu-22.04      # oldest supported glibc: runs on Ubuntu 22.04+, Debian 12+ ...
             name: linux-x86_64
@@ -81,6 +83,8 @@ jobs:
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 \
             libdbus-1-3 libxcb-cursor0
       - run: python -m pip install -r tools/requirements-build.txt
+      - name: Compile translations
+        run: python tools/update_translations.py
       - name: Build and self-test
         id: build
         run: python tools/build_unix.py

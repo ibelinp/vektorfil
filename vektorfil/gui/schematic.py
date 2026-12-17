@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QCoreApplication, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -144,9 +144,9 @@ class SchematicView(QWidget):
     def _term_text(r):
         """Termination label: '50 Ω', or 'open' / 'short' for a singly terminated end."""
         if r == float("inf"):
-            return "open"
+            return QCoreApplication.translate("SchematicView", "open")
         if r == 0:
-            return "short"
+            return QCoreApplication.translate("SchematicView", "short")
         return f"{r:.4g} Ω"
 
     @staticmethod
@@ -245,7 +245,8 @@ class SchematicView(QWidget):
         lad = self.ladder
         if lad is None or self._layout is None:
             p.setPen(dim)
-            p.drawText(self.rect(), Qt.AlignCenter, self.message or "No design")
+            p.drawText(self.rect(), Qt.AlignCenter, self.message or
+                       QCoreApplication.translate("SchematicView", "No design"))
             return
         scale = min(MAX_SCALE, self.width() / self.total_w, self.height() / self.total_h)
         scale = max(scale, MIN_SCALE)

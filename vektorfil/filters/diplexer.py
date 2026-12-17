@@ -25,6 +25,7 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
+from PySide6.QtCore import QCoreApplication
 from scipy.optimize import least_squares
 
 from vektorfil.synth.ladder import Branch
@@ -116,9 +117,10 @@ def _channel(ftype, shape, order, fc, ripple, r0, amin=50.0):
     """Singly terminated channel, oriented common end -> output (load r0).
     The common end must face a series element (short-circuited / voltage-driven design):
     of the two circuits, the one whose unterminated end is a short is used."""
-    from vektorfil.filters.design import SERIES_FIRST, SHUNT_FIRST, FilterSpec, design
+    from vektorfil.filters.design import SERIES_FIRST, SHUNT_FIRST, FilterSpec, approximation_label, design
     if shape == "Elliptic" and order < 3:
-        raise ValueError("elliptic channels need order 3 or more")
+        raise ValueError(QCoreApplication.translate(
+            "DiplexerModel", "elliptic channels need order 3 or more"))
     lad, res = None, None
     # try the fewer-capacitor ladder first (lowpass: series first; highpass: shunt first)
     for sub in ((SERIES_FIRST, SHUNT_FIRST) if ftype == "Lowpass" else (SHUNT_FIRST, SERIES_FIRST)):
@@ -131,11 +133,15 @@ def _channel(ftype, shape, order, fc, ripple, r0, amin=50.0):
             lad = res.ladder
             break
     if lad is None:
-        raise ValueError("no channel realization with a series element at the common port")
+        raise ValueError(QCoreApplication.translate(
+            "DiplexerModel", "no channel realization with a series element at the common port"))
     branches = [Branch(b.pos, b.kind, L=b.L, C=b.C) for b in reversed(lad.branches)]
     # r_source is only for display: in the diplexer the common port sees the source r0
-    out = Ladder(branches, r_source=r0, r_load=r0,
-                 title=f"{shape} {ftype.lower()}, order {order}, {fc / 1e6:.6g} MHz")
+    ftype = "lowpass" if ftype == "Lowpass" else "highpass"
+    title = QCoreApplication.translate("DiplexerModel", "{shape} {ftype}, order {order}, {frequency} MHz").format(
+        shape=approximation_label(shape), ftype=QCoreApplication.translate("FilterTerms", ftype),
+        order=order, frequency=f"{fc / 1e6:.6g}")
+    out = Ladder(branches, r_source=r0, r_load=r0, title=title)
     out.notes["info"] = res.info          # e.g. elliptic stopband edge and zeros
     return out
 
@@ -177,7 +183,8 @@ def _fit_corrector(dx: Diplexer):
 def design_diplexer(spec: DiplexSpec) -> Diplexer:
     """Build both channels, optionally add the corrector, and summarise the result."""
     if spec.hp_fc < spec.lp_fc * 0.999:
-        raise ValueError("the highpass cutoff must not lie below the lowpass cutoff")
+        raise ValueError(QCoreApplication.translate(
+            "DiplexerModel", "the highpass cutoff must not lie below the lowpass cutoff"))
     lp = _channel("Lowpass", spec.lp_shape, spec.lp_order, spec.lp_fc, spec.lp_ripple, spec.r0,
                   spec.lp_amin)
     hp = _channel("Highpass", spec.hp_shape, spec.hp_order, spec.hp_fc, spec.hp_ripple, spec.r0,
@@ -193,15 +200,18 @@ def design_diplexer(spec: DiplexSpec) -> Diplexer:
     without = worst()
     dx.info["corrector_note"] = ""
     if spec.corrector and exact:
-        dx.info["corrector_note"] = "not needed: complementary pair, already exact"
+        dx.info["corrector_note"] = QCoreApplication.translate(
+            "DiplexerModel", "not needed: complementary pair, already exact")
     elif spec.corrector:
         _fit_corrector(dx)
         gain = without - worst()
         if gain < 0.3:                 # keep it only when it really helps
             dx.corr = None
-            dx.info["corrector_note"] = f"not useful here (would improve the match by {gain:.2f} dB)"
+            dx.info["corrector_note"] = QCoreApplication.translate(
+                "DiplexerModel", "not useful here (would improve the match by {gain:.2f} dB)").format(gain=gain)
         else:
-            dx.info["corrector_note"] = f"improves the worst passband match by {gain:.1f} dB"
+            dx.info["corrector_note"] = QCoreApplication.translate(
+                "DiplexerModel", "improves the worst passband match by {gain:.1f} dB").format(gain=gain)
     s_worst = worst()
     dx.info.update(
         exact=exact,
@@ -220,8 +230,11 @@ def touchstone_s3p(dx: Diplexer, f, title=""):
     f = np.asarray(f, float)
     sp = dx.sparams(f)
     S = [["S11", "S21", "S31"], ["S21", "S22", "S32"], ["S31", "S32", "S33"]]
-    lines = [f"! {title or 'Diplexer'}", "! Created by VektorFIL",
-             "! Port 1 = common, port 2 = lowpass output, port 3 = highpass output",
+    default_title = QCoreApplication.translate("DiplexerModel", "Diplexer")
+    lines = [f"! {title or default_title}",
+             "! Created by VektorFIL",
+             "! " + QCoreApplication.translate(
+                 "DiplexerModel", "Port 1 = common, port 2 = lowpass output, port 3 = highpass output"),
              f"# Hz S DB R {dx.spec.r0:g}"]
 
     def pair(v):

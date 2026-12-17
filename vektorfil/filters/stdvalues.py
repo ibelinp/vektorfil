@@ -18,6 +18,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from PySide6.QtCore import QCoreApplication
 from scipy.optimize import least_squares
 
 E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7,
@@ -131,7 +132,7 @@ def snap(ideal, series_name, f, aa_db=0.1, retune=True, stop_db=80.0):
     plain = copy.deepcopy(ideal)
     sl = _slots(plain)
     _set(plain, sl, [nearest(v, series) for v in _get(plain, sl)])
-    best = obj.report(plain, "nearest value")
+    best = obj.report(plain, QCoreApplication.translate("StandardValues", "nearest value"))
     if not retune:
         return best
 
@@ -184,5 +185,5 @@ def snap(ideal, series_name, f, aa_db=0.1, retune=True, stop_db=80.0):
         if not improved:
             break
     _set(lad, slots, vals)
-    tuned = obj.report(lad, "snap and re-tune")
+    tuned = obj.report(lad, QCoreApplication.translate("StandardValues", "snap and re-tune"))
     return tuned if tuned.rms_error <= best.rms_error else best
